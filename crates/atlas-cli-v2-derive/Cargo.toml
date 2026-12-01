@@ -11,6 +11,13 @@ proc-macro = true
 
 [dependencies]
 atlas-cli-v2-codegen = { path = "../atlas-cli-v2-codegen" }
+darling = "0.24.1"
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
+syn = "3.0.10"
+
+[dev-dependencies]
+trybuild = "1.0.126"
 
 # The crates in this workspace are still empty, so cargo-udeps cannot see the
 # dependencies they will use. Remove each entry as the crate starts using it.
