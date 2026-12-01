@@ -1,0 +1,11 @@
+error: cannot read `$WORKSPACE/target/tests/trybuild/atlas-cli-v2-derive/a.yaml`: No such file or directory (os error 2)
+ --> tests/ui/fail/both_missing.rs:3:20
+  |
+3 | #[atlas_cli(spec = "a.yaml", hierarchy = "b.yaml")]
+  |                    ^^^^^^^^
+
+error: cannot read `$WORKSPACE/target/tests/trybuild/atlas-cli-v2-derive/b.yaml`: No such file or directory (os error 2)
+ --> tests/ui/fail/both_missing.rs:3:42
+  |
+3 | #[atlas_cli(spec = "a.yaml", hierarchy = "b.yaml")]
+  |                                          ^^^^^^^^
