@@ -20,7 +20,11 @@ impl FromMeta for FileContents {
             .map_err(|error| darling::Error::custom(format!("CARGO_MANIFEST_DIR: {error}")))?;
         let full = PathBuf::from(manifest_dir).join(path);
         fs::read_to_string(&full).map(Self).map_err(|error| {
-            darling::Error::custom(format!("cannot read `{}`: {error}", full.display()))
+            darling::Error::custom(format!(
+                "cannot read `{}`: {}",
+                full.display(),
+                error.kind()
+            ))
         })
     }
 }

@@ -1,4 +1,4 @@
-error: cannot read `$WORKSPACE/target/tests/trybuild/atlas-cli-v2-derive/missing.yaml`: No such file or directory (os error 2)
+error: cannot read `$WORKSPACE/target/tests/trybuild/atlas-cli-v2-derive/missing.yaml`: entity not found
  --> tests/ui/fail/spec_missing.rs:3:20
   |
 3 | #[atlas_cli(spec = "missing.yaml", hierarchy = "../../../../crates/atlas-cli-v2-derive/tests/ui/fixtures/hierarchy.yaml")]
