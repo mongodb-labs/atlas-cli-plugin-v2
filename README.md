@@ -1,7 +1,7 @@
 # atlas-cli-plugin-v2
 
 [![CI](https://github.com/mongodb-labs/atlas-cli-plugin-v2/actions/workflows/ci.yml/badge.svg)](https://github.com/mongodb-labs/atlas-cli-plugin-v2/actions/workflows/ci.yml)
-[![Coverage Status](https://coveralls.io/repos/github/mongodb-labs/atlas-cli-plugin-v2/badge.svg?branch=main)](https://coveralls.io/github/mongodb-labs/atlas-cli-plugin-v2?branch=main)
+[![Coverage Status](https://coveralls.io/repos/github/mongodb-labs/atlas-cli-plugin-v2/badge.svg)](https://coveralls.io/github/mongodb-labs/atlas-cli-plugin-v2)
 ![Status: preview](https://img.shields.io/badge/status-preview-orange)
 
 The goal is to expose everything the [Atlas Admin API](https://www.mongodb.com/docs/api/doc/atlas-admin-api-v2/) can do under `atlas v2`, with a better command-line UX than the current Atlas CLI commands, and then to take that UX into a v2 of the [Atlas CLI](https://github.com/mongodb/mongodb-atlas-cli).
