@@ -1,0 +1,5 @@
+groups:
+  G:
+    entities:
+      E:
+        read: getGroupCluster

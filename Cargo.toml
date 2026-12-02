@@ -11,6 +11,8 @@ repository = "https://github.com/mongodb-labs/atlas-cli-plugin-v2"
 [workspace.dependencies]
 anyhow = "1.0.102"
 clap = { version = "4.6.1", features = ["derive"] }
+nutype = { version = "0.8.0", features = ["serde"] }
+thiserror = "2.0.21"
 
 # The profile that 'dist' will build with
 [profile.dist]
