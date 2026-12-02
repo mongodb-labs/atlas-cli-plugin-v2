@@ -1,0 +1,11 @@
+groups:
+  G:
+    entities:
+      E:
+        crud:
+          read: getGroupCluster
+          list:
+            operationId: listClusterDetails
+            templates:
+              - ./l.ncl
+      Empty: {}
