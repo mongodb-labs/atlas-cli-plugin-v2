@@ -14,7 +14,7 @@ fn entity<'a>(h: &'a Hierarchy, group: &str, entity: &str) -> &'a Entity {
 
 #[test]
 fn golden_hierarchy_parses() {
-    let h: Hierarchy = serde_yaml::from_str(GOLDEN).unwrap();
+    let h: Hierarchy = serde_saphyr::from_str(GOLDEN).unwrap();
 
     let groups: Vec<_> = h.groups().map(|(k, _)| k.as_str()).collect();
     assert_eq!(

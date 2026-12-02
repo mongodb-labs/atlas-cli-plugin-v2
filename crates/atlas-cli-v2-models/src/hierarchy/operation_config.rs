@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn from_string_has_no_templates() {
         let yaml = include_str!("../../tests/fixtures/operation_config/string.yaml");
-        let config: OperationConfig = serde_yaml::from_str(yaml).unwrap();
+        let config: OperationConfig = serde_saphyr::from_str(yaml).unwrap();
         assert_eq!(
             config,
             OperationConfig {
@@ -105,7 +105,7 @@ mod tests {
     #[test]
     fn from_object_sorts_and_dedups_templates() {
         let yaml = include_str!("../../tests/fixtures/operation_config/object.yaml");
-        let config: OperationConfig = serde_yaml::from_str(yaml).unwrap();
+        let config: OperationConfig = serde_saphyr::from_str(yaml).unwrap();
         assert_eq!(
             config,
             OperationConfig {
@@ -119,7 +119,7 @@ mod tests {
     fn from_object_without_templates() {
         let yaml =
             include_str!("../../tests/fixtures/operation_config/object_without_templates.yaml");
-        let config: OperationConfig = serde_yaml::from_str(yaml).unwrap();
+        let config: OperationConfig = serde_saphyr::from_str(yaml).unwrap();
         assert_eq!(
             config,
             OperationConfig {
@@ -150,7 +150,7 @@ mod tests {
             ),
         ] {
             assert!(
-                serde_yaml::from_str::<OperationConfig>(yaml).is_err(),
+                serde_saphyr::from_str::<OperationConfig>(yaml).is_err(),
                 "{name}"
             );
         }
@@ -158,24 +158,24 @@ mod tests {
 
     #[test]
     fn serializes_short_form_without_templates() {
-        let yaml = serde_yaml::to_string(&OperationConfig {
+        let yaml = serde_saphyr::to_string(&OperationConfig {
             operation_id: "getGroupCluster".parse().unwrap(),
             template: btreeset! {},
         })
         .unwrap();
         assert_eq!(
-            yaml,
-            include_str!("../../tests/fixtures/operation_config/string.yaml")
+            yaml.trim_end(),
+            include_str!("../../tests/fixtures/operation_config/string.yaml").trim_end()
         );
     }
 
     #[test]
     fn round_trips_with_templates() {
         let yaml = include_str!("../../tests/fixtures/operation_config/object.yaml");
-        let config: OperationConfig = serde_yaml::from_str(yaml).unwrap();
-        let yaml = serde_yaml::to_string(&config).unwrap();
+        let config: OperationConfig = serde_saphyr::from_str(yaml).unwrap();
+        let yaml = serde_saphyr::to_string(&config).unwrap();
         assert_eq!(
-            serde_yaml::from_str::<OperationConfig>(&yaml).unwrap(),
+            serde_saphyr::from_str::<OperationConfig>(&yaml).unwrap(),
             config
         );
     }

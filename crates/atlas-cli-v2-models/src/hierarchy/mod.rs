@@ -84,7 +84,7 @@ mod tests {
     #[test]
     fn crud_is_grouped_and_optional() {
         let yaml = include_str!("../../tests/fixtures/crud.yaml");
-        let h: Hierarchy = serde_yaml::from_str(yaml).unwrap();
+        let h: Hierarchy = serde_saphyr::from_str(yaml).unwrap();
 
         let entity = |crud| Entity {
             description: None,
@@ -119,6 +119,6 @@ mod tests {
     #[test]
     fn crud_fields_at_entity_level_are_rejected() {
         let yaml = include_str!("../../tests/fixtures/invalid/crud_at_entity_level.yaml");
-        assert!(serde_yaml::from_str::<Hierarchy>(yaml).is_err());
+        assert!(serde_saphyr::from_str::<Hierarchy>(yaml).is_err());
     }
 }
