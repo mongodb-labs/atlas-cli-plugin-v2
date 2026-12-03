@@ -86,6 +86,9 @@ fn parse_template(source_path: &str, source: &str) -> Result<TemplateModel, Temp
         source_path,
         "operation_id",
     )?;
+    operation_id
+        .parse::<atlas_cli_v2_models::operation_id::OperationId>()
+        .map_err(|error| invalid(source_path, format!("invalid operation_id: {error}")))?;
     let api_version = required_string(
         record.fields.get(&ident("api_version")),
         source_path,
@@ -107,21 +110,49 @@ fn parse_template(source_path: &str, source: &str) -> Result<TemplateModel, Temp
         .as_ref()
         .and_then(|value| value.as_record())
         .ok_or_else(|| invalid(source_path, "`input` must be a record"))?;
-    let input_record = match input_value {
-        Container::Alloc(record) => record,
-        Container::Empty => return Err(invalid(source_path, "`input` must not be empty")),
-    };
-
-    let mut inputs = Vec::with_capacity(input_record.fields.len());
-    for (field_name, field) in &input_record.fields {
-        inputs.push(parse_input_field(
-            source_path,
-            source,
-            field_name.label(),
-            field,
-        )?);
+    let mut inputs = Vec::new();
+    if let Container::Alloc(input_record) = input_value {
+        inputs.reserve(input_record.fields.len());
+        for (field_name, field) in &input_record.fields {
+            inputs.push(parse_input_field(
+                source_path,
+                source,
+                field_name.label(),
+                field,
+            )?);
+        }
     }
     inputs.sort_by(|left, right| left.name.cmp(&right.name));
+
+    let mut rust_names = BTreeSet::new();
+    for input in &inputs {
+        if !rust_names.insert(&input.rust_name) {
+            return Err(invalid(
+                source_path,
+                format!(
+                    "input fields collide after snake_case conversion: `{}`",
+                    input.rust_name
+                ),
+            ));
+        }
+    }
+
+    for output in ["url_parameters", "query_parameters", "request"] {
+        let field = record
+            .fields
+            .get(&ident(output))
+            .ok_or_else(|| invalid(source_path, format!("missing required `{output}` field")))?;
+        if field.metadata.not_exported() {
+            return Err(invalid(source_path, format!("`{output}` must be exported")));
+        }
+        if field
+            .value
+            .as_ref()
+            .is_none_or(|value| value.as_record().is_none())
+        {
+            return Err(invalid(source_path, format!("`{output}` must be a record")));
+        }
+    }
 
     let name = Path::new(source_path)
         .file_stem()
@@ -244,7 +275,7 @@ fn input_type(source_path: &str, typ: &Type) -> Result<InputType, TemplateCodege
             | TypeF::Array(_)
             | TypeF::Wildcard(_) => Err(invalid(source_path, "only `Array String` is supported")),
         },
-        TypeF::Contract(_) if typ.to_string().contains("Integer") => Ok(InputType::Integer),
+        TypeF::Contract(_) if is_integer_contract(typ) => Ok(InputType::Integer),
         TypeF::Enum(rows) => Ok(InputType::Enum(enum_values(rows))),
         TypeF::Dyn
         | TypeF::Symbol
@@ -260,6 +291,11 @@ fn input_type(source_path: &str, typ: &Type) -> Result<InputType, TemplateCodege
             format!("unsupported input type annotation `{typ}`"),
         )),
     }
+}
+
+fn is_integer_contract(typ: &Type) -> bool {
+    let rendered = typ.to_string();
+    rendered == "Integer" || rendered.ends_with(".Integer")
 }
 
 fn enum_values(rows: &EnumRows) -> Vec<String> {
@@ -421,7 +457,7 @@ fn template_rust(model: &TemplateModel) -> String {
         .metadata
         .input
         .iter()
-        .map(input_field_rust)
+        .map(|field| input_field_rust(&model.metadata.name, field))
         .collect::<Vec<_>>()
         .join("\n");
     let defaults = model
@@ -429,7 +465,7 @@ fn template_rust(model: &TemplateModel) -> String {
         .input
         .iter()
         .filter(|field| field.default.is_some())
-        .map(default_function_rust)
+        .map(|field| default_function_rust(&model.metadata.name, field))
         .collect::<Vec<_>>()
         .join("\n");
     let enum_fields = model
@@ -462,7 +498,7 @@ fn template_rust(model: &TemplateModel) -> String {
     )
 }
 
-fn input_field_rust(field: &InputFieldMetadata) -> String {
+fn input_field_rust(template_name: &str, field: &InputFieldMetadata) -> String {
     let rust_name = &field.rust_name;
     let rust_type = input_rust_type(field);
     let doc = rust_string(&field.description);
@@ -474,7 +510,12 @@ fn input_field_rust(field: &InputFieldMetadata) -> String {
     let default = field
         .default
         .as_ref()
-        .map(|_| format!("#[serde(default = \"default_{}\")]\n", field.rust_name))
+        .map(|_| {
+            format!(
+                "#[serde(default = {})]\n",
+                rust_string(&default_function_name(template_name, field))
+            )
+        })
         .unwrap_or_default();
     let skip_none = if field.optional && field.default.is_none() {
         "#[serde(skip_serializing_if = \"Option::is_none\")]\n".to_owned()
@@ -499,15 +540,23 @@ fn input_rust_type(field: &InputFieldMetadata) -> String {
     }
 }
 
-fn default_function_rust(field: &InputFieldMetadata) -> String {
-    let name = &field.rust_name;
+fn default_function_rust(template_name: &str, field: &InputFieldMetadata) -> String {
+    let function = default_function_name(template_name, field);
     let return_type = input_rust_type(field);
     let value = field
         .default
         .as_ref()
         .map(|value| default_value_rust(value, &field.value_type))
         .unwrap_or_default();
-    format!("fn default_{name}() -> {return_type} {{ {value} }}")
+    format!("fn {function}() -> {return_type} {{ {value} }}")
+}
+
+fn default_function_name(template_name: &str, field: &InputFieldMetadata) -> String {
+    format!(
+        "default_{}_{}",
+        template_name.to_snake_case(),
+        field.rust_name
+    )
 }
 
 fn default_value_rust(value: &Value, value_type: &InputType) -> String {
@@ -710,6 +759,13 @@ mod tests {
     }
 
     #[test]
+    fn rejects_invalid_operation_id() {
+        let source = SOURCE.replace("createCluster", "get_cluster");
+        let error = parse_template("bad.ncl", &source).unwrap_err();
+        assert!(error.to_string().contains("operation_id"));
+    }
+
+    #[test]
     fn rejects_missing_api_version() {
         let source = SOURCE.replace("api_version | not_exported = \"2023-02-01\",", "");
         let error = parse_template("bad.ncl", &source).unwrap_err();
@@ -737,6 +793,50 @@ mod tests {
     }
 
     #[test]
+    fn rejects_input_fields_that_collide_after_snake_case() {
+        let source = SOURCE.replace(
+            "    tags | Array String | doc \"tags\" | default = [\"a\"],",
+            "    tags | Array String | doc \"tags\" | default = [\"a\"],\n    fooBar | String | doc \"foo bar\",\n    foo_bar | String | doc \"foo bar\",",
+        );
+        let error = parse_template("collision.ncl", &source).unwrap_err();
+        assert!(error.to_string().contains("snake_case"));
+    }
+
+    #[test]
+    fn rejects_missing_or_unexported_outputs() {
+        let missing = SOURCE.replace("  request = {},", "");
+        assert!(parse_template("missing.ncl", &missing).is_err());
+
+        let unexported = SOURCE.replace("  request = {},", "  request | not_exported = {},");
+        assert!(parse_template("unexported.ncl", &unexported).is_err());
+
+        let non_record = SOURCE.replace("  request = {},", "  request = 1,");
+        assert!(parse_template("non_record.ncl", &non_record).is_err());
+    }
+
+    #[test]
+    fn allows_an_empty_input_record() {
+        let source = SOURCE
+            .replace(
+                r#"  input | not_exported = {
+    groupId | String | doc "group id",
+    limit | Number | doc "limit" | optional,
+    count | std.number.Integer | doc "count" | default = 3,
+    backup | Bool | doc "backup" | default = false,
+    tags | Array String | doc "tags" | default = ["a"],
+    tier | [| 'M0, 'M2, 'M5 |] | doc "tier" | default = 'M2,
+  },"#,
+                "  input | not_exported = {},",
+            )
+            .replace(
+                "  url_parameters = { groupId = input.groupId },",
+                "  url_parameters = {},",
+            );
+        let model = parse_template("empty.ncl", &source).unwrap();
+        assert!(model.metadata.input.is_empty());
+    }
+
+    #[test]
     fn emits_typed_templates_and_render_functions() {
         let model = parse_template("templates/create_cluster/small.ncl", SOURCE).unwrap();
         let generated = templates_to_rust(&[model]).unwrap();
@@ -753,6 +853,8 @@ mod tests {
         let generated = templates_to_rust(&[small, large]).unwrap();
         assert!(generated.contains("SmallInput"));
         assert!(generated.contains("LargeInput"));
+        assert!(generated.contains("default_small_backup"));
+        assert!(generated.contains("default_large_backup"));
         assert_eq!(generated.matches("pub mod create_cluster").count(), 1);
     }
 

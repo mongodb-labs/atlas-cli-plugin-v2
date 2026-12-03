@@ -13,12 +13,14 @@ serde_json = "1.0.154"
 thiserror = "2.0.21"
 
 [build-dependencies]
+atlas-cli-v2-models = { path = "../atlas-cli-v2-models" }
 heck = "0.5.0"
 nickel-lang-core = { version = "0.18.0", default-features = false }
 serde_json = "1.0.154"
 thiserror = "2.0.21"
 
 [dev-dependencies]
+atlas-cli-v2-models = { path = "../atlas-cli-v2-models" }
 heck = "0.5.0"
 nickel-lang-core = { version = "0.18.0", default-features = false }
 serde_json = "1.0.154"
