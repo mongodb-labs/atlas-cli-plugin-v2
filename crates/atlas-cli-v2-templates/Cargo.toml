@@ -20,6 +20,7 @@ serde_json = "1.0.154"
 thiserror = "2.0.21"
 
 [dev-dependencies]
+tempfile = "3"
 atlas-cli-v2-models = { path = "../atlas-cli-v2-models" }
 heck = "0.5.0"
 nickel-lang-core = { git = "https://github.com/tweag/nickel", rev = "434566095c4d397fea9b3a9efd2ba41754559d18", package = "nickel-lang-core", default-features = false }

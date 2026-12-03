@@ -1,10 +1,11 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::Path,
+    fs,
+    path::{Path, PathBuf},
 };
 
 #[cfg(not(test))]
-use std::{env, fs, path::PathBuf};
+use std::env;
 
 use heck::{ToPascalCase, ToSnakeCase};
 use nickel_lang_core::{
@@ -684,7 +685,13 @@ fn invalid(path: &str, message: impl Into<String>) -> TemplateCodegenError {
 
 #[cfg(not(test))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
+    generate(
+        &PathBuf::from(env::var("CARGO_MANIFEST_DIR")?),
+        &PathBuf::from(env::var("OUT_DIR")?),
+    )
+}
+
+fn generate(manifest_dir: &Path, out_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let templates_dir = manifest_dir.join("templates");
     let mut files = Vec::new();
     discover(&templates_dir, &mut files)?;
@@ -692,19 +699,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut models = Vec::with_capacity(files.len());
     for file in files {
-        let relative = file.strip_prefix(&manifest_dir)?;
+        let relative = file.strip_prefix(manifest_dir)?;
         let source_path = relative.to_string_lossy().replace('\\', "/");
         let source = fs::read_to_string(&file)?;
         models.push(parse_template(&source_path, &source)?);
     }
 
     let generated = templates_to_rust(&models)?;
-    let out_dir = PathBuf::from(env::var("OUT_DIR")?);
     fs::write(out_dir.join("template_module.rs"), generated)?;
     Ok(())
 }
 
-#[cfg(not(test))]
 fn discover(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed={}", dir.display());
     for entry in fs::read_dir(dir)? {
@@ -863,5 +868,23 @@ mod tests {
         let model = parse_template("templates/create_cluster/small.ncl", SOURCE).unwrap();
         let error = templates_to_rust(&[model.clone(), model]).unwrap_err();
         assert!(error.to_string().contains("duplicate"));
+    }
+
+    #[test]
+    fn discovers_nested_templates_and_writes_module() {
+        let manifest = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let nested = manifest.path().join("templates/nested");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(manifest.path().join("templates/a.ncl"), SOURCE).unwrap();
+        fs::write(nested.join("b.ncl"), SOURCE).unwrap();
+        fs::write(manifest.path().join("templates/ignored.txt"), SOURCE).unwrap();
+
+        generate(manifest.path(), out.path()).unwrap();
+
+        let generated = fs::read_to_string(out.path().join("template_module.rs")).unwrap();
+        assert!(generated.contains("pub fn render_a("));
+        assert!(generated.contains("pub fn render_b("));
+        assert!(!generated.contains("render_ignored"));
     }
 }

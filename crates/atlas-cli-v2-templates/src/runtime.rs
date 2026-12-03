@@ -80,7 +80,29 @@ fn enum_conversions(fields: &[&str]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde::ser::Error as _;
+
     use super::*;
+
+    struct AlwaysFails;
+
+    impl Serialize for AlwaysFails {
+        fn serialize<S: serde::Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
+            Err(S::Error::custom("serialization failed"))
+        }
+    }
+
+    #[test]
+    fn input_to_map_rejects_non_object_values() {
+        let error = input_to_map("primitive.ncl", &1_u8).unwrap_err();
+        assert!(matches!(error, TemplateError::Json { .. }));
+    }
+
+    #[test]
+    fn input_to_map_reports_serialization_errors() {
+        let error = input_to_map("failure.ncl", &AlwaysFails).unwrap_err();
+        assert!(matches!(error, TemplateError::Json { .. }));
+    }
 
     #[test]
     fn malformed_nickel_is_an_evaluation_error() {
