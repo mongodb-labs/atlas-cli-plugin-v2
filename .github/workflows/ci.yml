@@ -216,12 +216,11 @@ jobs:
       - name: Verify every job succeeded
         shell: bash
         env:
-          DEBUG: ${{ toJSON(needs) }}
+          NEEDS: ${{ toJSON(needs) }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "DEBUG: $DEBUG" 
-          results='${{ join(needs.*.result, ' ') }}'
-          echo "job results: $results"
-          for result in $results; do
+          echo "job results:\n$(echo $NEEDS | jq -r 'to_entries[] | "  \(.key): \(.value.result)"')"
+          for result in $RESULTS; do
             if [ "$result" != "success" ]; then
               echo "At least one required job did not succeed."
               exit 1
