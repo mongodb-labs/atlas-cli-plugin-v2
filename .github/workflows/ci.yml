@@ -219,7 +219,8 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "job results:\n$(echo $NEEDS | jq -r 'to_entries[] | "  \(.key): \(.value.result)"')"
+          echo "job results:"
+          echo "$(echo $NEEDS | jq -r 'to_entries[] | "  \(.key): \(.value.result)"')"
           for result in $RESULTS; do
             if [ "$result" != "success" ]; then
               echo "At least one required job did not succeed."
