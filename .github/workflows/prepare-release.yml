@@ -93,7 +93,7 @@ jobs:
           OUTPUT: CHANGELOG.md
           GITHUB_REPO: ${{ github.repository }}
       - name: Commit release changes
-        uses: mongodb/apix-action/commit-changes@ffeae557463e40aeba423c47b790a1926a455cc4
+        uses: mongodb/apix-action/commit-changes@6ad442fd904b599ecc858a9ac86d27f444bad270
         with:
           token: ${{ steps.app-token.outputs.token }}
           message: >-
