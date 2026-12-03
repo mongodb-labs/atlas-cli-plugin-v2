@@ -842,6 +842,32 @@ mod tests {
     }
 
     #[test]
+    fn emits_enum_metadata_defaults_and_conversion_fields() {
+        let source = SOURCE.replace(
+            "    tier | [| 'M0, 'M2, 'M5 |] | doc \"tier\" | default = 'M2,",
+            "    tier | [| 'M0, 'M2, 'M5 |] | doc \"tier\" | default = 'M2,\n    protocol | [| 'http, 'https |] | doc \"protocol\" | default = 'https,",
+        );
+        let model = parse_template("templates/example.ncl", &source).unwrap();
+        let protocol = model
+            .metadata
+            .input
+            .iter()
+            .find(|field| field.name == "protocol")
+            .unwrap();
+        assert_eq!(
+            protocol.value_type,
+            InputType::Enum(vec!["http".into(), "https".into()])
+        );
+        assert_eq!(protocol.default, Some(serde_json::json!("https")));
+
+        let generated = templates_to_rust(&[model]).unwrap();
+        assert!(generated.contains("&[\"protocol\", \"tier\"]"));
+        assert!(
+            generated.contains("fn default_example_protocol() -> String { \"https\".to_owned() }")
+        );
+    }
+
+    #[test]
     fn emits_typed_templates_and_render_functions() {
         let model = parse_template("templates/create_cluster/small.ncl", SOURCE).unwrap();
         let generated = templates_to_rust(&[model]).unwrap();
