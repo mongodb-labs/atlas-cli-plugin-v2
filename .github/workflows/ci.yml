@@ -214,7 +214,11 @@ jobs:
     needs: [fmt, clippy, build, deny, audit, udeps, license, test-matrix, e2e-tests, coverage]
     steps:
       - name: Verify every job succeeded
+        shell: bash
+        env:
+          DEBUG: ${{ toJSON(needs) }}
         run: |
+          echo "DEBUG: $DEBUG" 
           results='${{ join(needs.*.result, ' ') }}'
           echo "job results: $results"
           for result in $results; do
