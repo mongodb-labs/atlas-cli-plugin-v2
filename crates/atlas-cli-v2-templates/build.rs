@@ -871,6 +871,147 @@ mod tests {
     }
 
     #[test]
+    fn matches_all_input_types_against_json_values() {
+        assert!(InputType::String.matches_json(&serde_json::json!("value")));
+        assert!(InputType::Number.matches_json(&serde_json::json!(1.5)));
+        assert!(InputType::Integer.matches_json(&serde_json::json!(1)));
+        assert!(InputType::Boolean.matches_json(&serde_json::json!(true)));
+        assert!(InputType::StringArray.matches_json(&serde_json::json!(["a"])));
+        assert!(InputType::Enum(vec!["A".into()]).matches_json(&serde_json::json!("A")));
+        assert!(!InputType::String.matches_json(&serde_json::json!(1)));
+        assert!(!InputType::Integer.matches_json(&serde_json::json!(1.5)));
+        assert!(!InputType::StringArray.matches_json(&serde_json::json!([1])));
+        assert!(!InputType::Enum(vec!["A".into()]).matches_json(&serde_json::json!("B")));
+    }
+
+    #[test]
+    fn validates_identifier_edges() {
+        assert!(is_valid_identifier("value"));
+        assert!(is_valid_identifier("_value"));
+        assert!(!is_valid_identifier(""));
+        assert!(!is_valid_identifier("1value"));
+        assert!(!is_valid_identifier("value-name"));
+        assert!(!is_valid_identifier("type"));
+    }
+
+    #[test]
+    fn renders_default_literals_for_all_supported_types() {
+        let number = default_value_rust(&serde_json::json!(1.5), &InputType::Number);
+        assert_eq!(number, "1.5");
+        let integer = default_value_rust(&serde_json::json!(2), &InputType::Integer);
+        assert_eq!(integer, "2");
+        let boolean = default_value_rust(&serde_json::json!(true), &InputType::Boolean);
+        assert_eq!(boolean, "true");
+        let string = default_value_rust(&serde_json::json!("value"), &InputType::String);
+        assert_eq!(string, "\"value\".to_owned()");
+        let array = default_value_rust(&serde_json::json!(["a"]), &InputType::StringArray);
+        assert_eq!(array, "vec![\"a\".to_owned()]");
+        let unsupported = default_value_rust(&serde_json::Value::Null, &InputType::String);
+        assert!(unsupported.contains("compile_error"));
+    }
+
+    #[test]
+    fn rejects_invalid_template_shapes_and_metadata() {
+        let cases = [
+            "1".to_owned(),
+            SOURCE.replace("  operation_id | not_exported = \"createCluster\",\n", ""),
+            SOURCE.replace("operation_id | not_exported", "operation_id"),
+            SOURCE.replace("\"createCluster\"", "1"),
+            SOURCE.replace("  api_version | not_exported = \"2023-02-01\",\n", ""),
+            SOURCE.replace("api_version | not_exported", "api_version"),
+            SOURCE.replace("  input | not_exported = {", "  input = {"),
+            SOURCE.replace("input | not_exported = {", "input | not_exported = 1,"),
+        ];
+        for source in cases {
+            assert!(parse_template("bad.ncl", &source).is_err());
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_generated_type_identifier() {
+        let error = parse_template("templates/1bad.ncl", SOURCE).unwrap_err();
+        assert!(error.to_string().contains("identifier"));
+    }
+
+    fn single_input_template(field: &str) -> String {
+        format!(
+            r#"{{
+  operation_id | not_exported = "createCluster",
+  api_version | not_exported = "2023-02-01",
+  input | not_exported = {{ {field} }},
+  url_parameters = {{}},
+  query_parameters = {{}},
+  request = {{}},
+}}"#
+        )
+    }
+
+    #[test]
+    fn rejects_missing_or_non_record_input() {
+        let missing = r#"
+{
+  operation_id | not_exported = "createCluster",
+  api_version | not_exported = "2023-02-01",
+  url_parameters = {},
+  query_parameters = {},
+  request = {},
+}
+"#;
+        assert!(parse_template("missing.ncl", missing).is_err());
+
+        let non_record = missing.replace(
+            "  url_parameters",
+            "  input | not_exported = 1,\n  url_parameters",
+        );
+        assert!(parse_template("non_record.ncl", &non_record).is_err());
+    }
+
+    #[test]
+    fn rejects_template_path_without_file_stem() {
+        assert!(parse_template("", SOURCE).is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_input_field_metadata() {
+        assert!(
+            parse_template(
+                "bad_name.ncl",
+                &single_input_template(r#""foo-bar" | String | doc "foo bar""#)
+            )
+            .is_err()
+        );
+        assert!(
+            parse_template(
+                "no_annotation.ncl",
+                &single_input_template(r#"foo | doc "foo" | default = 1"#)
+            )
+            .is_err()
+        );
+        assert!(
+            parse_template(
+                "unsupported.ncl",
+                &single_input_template(r#"foo | Dyn | doc "foo""#)
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn rejects_module_collisions_across_operation_ids() {
+        let first = parse_template(
+            "templates/a.ncl",
+            &SOURCE.replace("createCluster", "getGroupAPI"),
+        )
+        .unwrap();
+        let second = parse_template(
+            "templates/b.ncl",
+            &SOURCE.replace("createCluster", "getGroupApi"),
+        )
+        .unwrap();
+        assert!(templates_to_rust(&[first, second]).is_err());
+    }
+
+    #[test]
     fn discovers_nested_templates_and_writes_module() {
         let manifest = tempfile::tempdir().unwrap();
         let out = tempfile::tempdir().unwrap();
