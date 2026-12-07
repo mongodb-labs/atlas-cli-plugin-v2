@@ -114,7 +114,7 @@ jobs:
       - name: Generate coverage report
         run: cargo llvm-cov --workspace --verbose --lcov --output-path=${{ matrix.os }}-unit-tests.lcov
       - name: Upload coverage artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.os }}
           path: ${{ matrix.os }}-unit-tests.lcov
@@ -174,7 +174,7 @@ jobs:
         run: cargo llvm-cov -p atlas-cli-v2-plugin --test '*' --verbose --features e2e-tests --lcov --output-path=e2e-tests.lcov
 
       - name: Upload coverage artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-e2e
           path: e2e-tests.lcov
