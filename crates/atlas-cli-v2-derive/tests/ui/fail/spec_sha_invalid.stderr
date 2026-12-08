@@ -1,0 +1,5 @@
+error: invalid git sha: git sha must be 40 hexadecimal characters
+ --> tests/ui/fail/spec_sha_invalid.rs:3:24
+  |
+3 | #[atlas_cli(spec_sha = "not-a-sha", hierarchy = "../../../../crates/atlas-cli-v2-derive/tests/ui/fixtures/hierarchy.yaml")]
+  |                        ^^^^^^^^^^^

@@ -1,0 +1,19 @@
+[package]
+name = "atlas-cli-v2-atlas-spec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+mock = ["dep:mockall"]
+
+[dependencies]
+mockall = { workspace = true, optional = true }
+nutype.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+mockall.workspace = true
+tempfile.workspace = true
