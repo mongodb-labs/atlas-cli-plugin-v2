@@ -60,8 +60,8 @@ fn atlas_cli_inner(args: TokenStream2, input: TokenStream2) -> darling::Result<T
 
     // TODO: remove this dummy implementation and implement the codegen crate
     let cli = CLIDummy::from_config(
-        args.spec_sha.as_str(),
-        args.hierarchy.as_str(),
+        args.spec.contents(),
+        args.hierarchy.contents(),
         &CLIDummyCodegenOptions {
             excluded_operation_ids: args.excluded_operation_ids,
         },

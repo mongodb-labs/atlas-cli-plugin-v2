@@ -19,7 +19,8 @@ mod string_set;
 
 #[derive(FromMeta)]
 pub struct Args {
-    pub spec_sha: SpecContents,
+    #[darling(rename = "spec_sha")]
+    pub spec: SpecContents,
     pub hierarchy: FileContents,
     #[darling(default, with = string_set::from_meta)]
     pub excluded_operation_ids: BTreeSet<String>,

@@ -11,7 +11,7 @@ use crate::{cargo_env::MANIFEST_DIR, error_chain::ResultExt};
 pub struct FileContents(String);
 
 impl FileContents {
-    pub fn as_str(&self) -> &str {
+    pub fn contents(&self) -> &str {
         &self.0
     }
 }

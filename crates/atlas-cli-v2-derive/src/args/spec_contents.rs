@@ -13,7 +13,7 @@ use crate::{error_chain::ResultExt, target_dir::target_dir};
 pub struct SpecContents(String);
 
 impl SpecContents {
-    pub fn as_str(&self) -> &str {
+    pub fn contents(&self) -> &str {
         &self.0
     }
 }
@@ -84,6 +84,6 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(spec.as_str(), "openapi: 3.0.1");
+        assert_eq!(spec.contents(), "openapi: 3.0.1");
     }
 }
