@@ -8,7 +8,6 @@ repository.workspace = true
 [dependencies]
 nutype.workspace = true
 thiserror.workspace = true
-typed-builder.workspace = true
 ureq.workspace = true
 
 [dev-dependencies]

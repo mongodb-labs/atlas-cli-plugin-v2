@@ -15,7 +15,6 @@ mockall = "0.15.0"
 nutype = { version = "0.8.0", features = ["serde"] }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
-typed-builder = "0.23.2"
 ureq = "3.6.0"
 
 # The profile that 'dist' will build with
