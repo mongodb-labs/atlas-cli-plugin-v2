@@ -48,17 +48,9 @@ fn load(cache: &Cache, directory: PathBuf, sha: GitSha) -> darling::Result<SpecC
 
 #[cfg(test)]
 mod tests {
-    use atlas_cli_v2_atlas_spec::downloader::{DownloadError, Downloader};
+    use atlas_cli_v2_atlas_spec::downloader::MockDownloader;
 
     use super::*;
-
-    struct NeverDownloads;
-
-    impl Downloader for NeverDownloads {
-        fn download(&self, _sha: &GitSha) -> Result<String, DownloadError> {
-            unimplemented!("the spec is cached")
-        }
-    }
 
     const SHA: &str = "d702ab1a2b3c4d5e6f708192a3b4c5d6e7f80912";
 
@@ -67,8 +59,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(format!("{SHA}.yaml")), "openapi: 3.0.1").unwrap();
 
+        let mut downloader = MockDownloader::new();
+        downloader.expect_download().never();
+
         let spec = load(
-            &Cache::new(Box::new(NeverDownloads)),
+            &Cache::new(Box::new(downloader)),
             dir.path().to_path_buf(),
             SHA.parse().unwrap(),
         )

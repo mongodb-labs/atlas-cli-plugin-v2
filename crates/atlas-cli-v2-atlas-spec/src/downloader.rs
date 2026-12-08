@@ -2,7 +2,7 @@ use std::time::Duration;
 
 pub use crate::git_sha::GitSha;
 
-#[cfg_attr(test, mockall::automock)]
+#[cfg_attr(any(test, feature = "mock"), mockall::automock)]
 pub trait Downloader {
     fn download(&self, sha: &GitSha) -> Result<String, DownloadError>;
 }

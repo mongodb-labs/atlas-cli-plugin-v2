@@ -5,7 +5,11 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+mock = ["dep:mockall"]
+
 [dependencies]
+mockall = { workspace = true, optional = true }
 nutype.workspace = true
 thiserror.workspace = true
 ureq.workspace = true

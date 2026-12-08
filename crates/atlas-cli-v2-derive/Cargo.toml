@@ -19,6 +19,7 @@ syn = "3.0.10"
 thiserror.workspace = true
 
 [dev-dependencies]
+atlas-cli-v2-atlas-spec = { path = "../atlas-cli-v2-atlas-spec", features = ["mock"] }
 tempfile.workspace = true
 trybuild = "1.0.126"
 
