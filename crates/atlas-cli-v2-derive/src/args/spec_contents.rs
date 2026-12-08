@@ -31,12 +31,8 @@ fn cache_dir() -> darling::Result<PathBuf> {
     let directory = target_dir(env::vars())
         .context("cannot find the target directory")?
         .join("atlas-spec");
-    fs::create_dir_all(&directory).map_err(|error| {
-        darling::Error::custom(format!(
-            "cannot create `{}`: {}",
-            directory.display(),
-            error.kind()
-        ))
+    fs::create_dir_all(&directory).with_context(|error| {
+        format!("cannot create `{}`: {}", directory.display(), error.kind())
     })?;
     Ok(directory)
 }
@@ -47,13 +43,7 @@ fn load(cache: &Cache, directory: PathBuf, sha: GitSha) -> darling::Result<SpecC
         .context("cannot cache the spec")?;
     fs::read_to_string(&path)
         .map(SpecContents)
-        .map_err(|error| {
-            darling::Error::custom(format!(
-                "cannot read `{}`: {}",
-                path.display(),
-                error.kind()
-            ))
-        })
+        .with_context(|error| format!("cannot read `{}`: {}", path.display(), error.kind()))
 }
 
 #[cfg(test)]

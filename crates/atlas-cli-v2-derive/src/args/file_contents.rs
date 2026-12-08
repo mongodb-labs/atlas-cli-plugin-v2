@@ -20,12 +20,8 @@ impl FromMeta for FileContents {
     fn from_string(path: &str) -> darling::Result<Self> {
         let manifest_dir = env::var(MANIFEST_DIR).context(MANIFEST_DIR)?;
         let full = PathBuf::from(manifest_dir).join(path);
-        fs::read_to_string(&full).map(Self).map_err(|error| {
-            darling::Error::custom(format!(
-                "cannot read `{}`: {}",
-                full.display(),
-                error.kind()
-            ))
-        })
+        fs::read_to_string(&full)
+            .map(Self)
+            .with_context(|error| format!("cannot read `{}`: {}", full.display(), error.kind()))
     }
 }
