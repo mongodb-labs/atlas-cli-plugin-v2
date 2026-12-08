@@ -104,11 +104,14 @@ dependencies = [
 name = "atlas-cli-v2-derive"
 version = "0.0.2"
 dependencies = [
+ "atlas-cli-v2-atlas-spec",
  "atlas-cli-v2-codegen",
  "darling",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+ "tempfile",
+ "thiserror",
  "trybuild",
 ]
 

@@ -28,8 +28,8 @@
 
 //! `#[atlas_cli(...)]` for the Atlas CLI.
 //!
-//! Dumb entry point: parse `#[atlas_cli(spec = "...", hierarchy = "...")]`,
-//! read both files, hand them to `atlas-cli-codegen`, and append the returned
+//! Dumb entry point: parse `#[atlas_cli(spec_sha = "...", hierarchy = "...")]`,
+//! read the hierarchy file and the cached spec, hand them to `atlas-cli-codegen`, and append the returned
 //! token stream to the annotated struct. All real logic lives in that crate.
 
 use std::collections::BTreeSet;
@@ -41,8 +41,9 @@ use quote::quote;
 use syn::ItemStruct;
 
 mod args;
-mod file_contents;
-mod string_set;
+mod cargo_env;
+mod error_chain;
+mod target_dir;
 
 use args::Args;
 
@@ -59,7 +60,7 @@ fn atlas_cli_inner(args: TokenStream2, input: TokenStream2) -> darling::Result<T
 
     // TODO: remove this dummy implementation and implement the codegen crate
     let cli = CLIDummy::from_config(
-        args.spec.as_str(),
+        args.spec_sha.as_str(),
         args.hierarchy.as_str(),
         &CLIDummyCodegenOptions {
             excluded_operation_ids: args.excluded_operation_ids,

@@ -17,18 +17,19 @@ impl Cache {
         Self { downloader }
     }
 
-    pub fn ensure_cached(&self, directory: PathBuf, sha: GitSha) -> Result<(), CacheError> {
+    /// Returns the path of the cached spec, downloading it first when missing.
+    pub fn ensure_cached(&self, directory: PathBuf, sha: GitSha) -> Result<PathBuf, CacheError> {
         let cached_spec_path = cached_spec_path(&directory, &sha);
 
         // If the cached spec exists, exit, nothing to do
         if cached_spec_path.exists() {
-            return Ok(());
+            return Ok(cached_spec_path);
         }
 
         let spec_string = self.downloader.download(&sha)?;
-        fs::write(cached_spec_path, spec_string)?;
+        fs::write(&cached_spec_path, spec_string)?;
 
-        Ok(())
+        Ok(cached_spec_path)
     }
 }
 

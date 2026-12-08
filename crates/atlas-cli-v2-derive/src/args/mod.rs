@@ -8,12 +8,18 @@
 
 use std::collections::BTreeSet;
 
-use crate::{file_contents::FileContents, string_set};
 use darling::FromMeta;
+
+use file_contents::FileContents;
+use spec_contents::SpecContents;
+
+mod file_contents;
+mod spec_contents;
+mod string_set;
 
 #[derive(FromMeta)]
 pub struct Args {
-    pub spec: FileContents,
+    pub spec_sha: SpecContents,
     pub hierarchy: FileContents,
     #[darling(default, with = string_set::from_meta)]
     pub excluded_operation_ids: BTreeSet<String>,

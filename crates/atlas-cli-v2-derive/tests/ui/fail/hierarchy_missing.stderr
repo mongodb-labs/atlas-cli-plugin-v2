@@ -1,5 +1,11 @@
-error: cannot read `$WORKSPACE/target/tests/trybuild/atlas-cli-v2-derive/missing.yaml`: entity not found
- --> tests/ui/fail/hierarchy_missing.rs:3:102
+error: invalid git sha: git sha must be 40 hexadecimal characters
+ --> tests/ui/fail/hierarchy_missing.rs:3:24
   |
-3 | #[atlas_cli(spec = "../../../../crates/atlas-cli-v2-derive/tests/ui/fixtures/spec.yaml", hierarchy = "missing.yaml")]
-  |                                                                                                      ^^^^^^^^^^^^^^
+3 | #[atlas_cli(spec_sha = "not-a-sha", hierarchy = "missing.yaml")]
+  |                        ^^^^^^^^^^^
+
+error: cannot read `$WORKSPACE/target/tests/trybuild/atlas-cli-v2-derive/missing.yaml`: entity not found
+ --> tests/ui/fail/hierarchy_missing.rs:3:49
+  |
+3 | #[atlas_cli(spec_sha = "not-a-sha", hierarchy = "missing.yaml")]
+  |                                                 ^^^^^^^^^^^^^^
