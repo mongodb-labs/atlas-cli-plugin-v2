@@ -10,6 +10,7 @@ mock = ["dep:mockall"]
 
 [dependencies]
 mockall = { workspace = true, optional = true }
+atlas-cli-v2-models = { path = "../atlas-cli-v2-models" }
 nutype.workspace = true
 thiserror.workspace = true
 ureq.workspace = true

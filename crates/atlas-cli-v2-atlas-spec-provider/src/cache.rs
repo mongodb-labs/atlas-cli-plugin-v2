@@ -3,10 +3,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::{
-    downloader::{DownloadError, Downloader},
-    git_sha::GitSha,
-};
+use atlas_cli_v2_models::git_sha::GitSha;
+
+use crate::downloader::{DownloadError, Downloader};
 
 pub struct Cache {
     downloader: Box<dyn Downloader>,

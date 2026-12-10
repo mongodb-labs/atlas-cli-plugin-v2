@@ -4,7 +4,7 @@ use nutype::nutype;
 #[nutype(
     sanitize(trim, lowercase),
     validate(with = validate_git_sha, error = GitShaError),
-    derive(Debug, Clone, PartialEq, Eq, Hash, Display, AsRef, TryFrom, FromStr)
+    derive(Debug, Clone, PartialEq, Eq, Hash, Display, AsRef, TryFrom, FromStr, Serialize, Deserialize)
 )]
 pub struct GitSha(String);
 

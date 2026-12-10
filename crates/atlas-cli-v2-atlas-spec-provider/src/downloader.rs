@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-pub use crate::git_sha::GitSha;
+pub use atlas_cli_v2_models::git_sha::GitSha;
 
 #[cfg_attr(any(test, feature = "mock"), mockall::automock)]
 pub trait Downloader {
