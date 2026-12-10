@@ -2404,7 +2404,7 @@ limitations under the License.
 -----------------------------------------------------------------------------
                         Apache License 2.0
         applies to: 
-        - atlas-cli-v2-atlas-spec 0.0.2 (https://github.com/mongodb-labs/atlas-cli-plugin-v2)
+        - atlas-cli-v2-atlas-spec-provider 0.0.2 (https://github.com/mongodb-labs/atlas-cli-plugin-v2)
         - atlas-cli-v2-codegen 0.0.2 (https://github.com/mongodb-labs/atlas-cli-plugin-v2)
         - atlas-cli-v2-derive 0.0.2 (https://github.com/mongodb-labs/atlas-cli-plugin-v2)
         - atlas-cli-v2-models 0.0.2 (https://github.com/mongodb-labs/atlas-cli-plugin-v2)

@@ -82,7 +82,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
 
 [[package]]
-name = "atlas-cli-v2-atlas-spec"
+name = "atlas-cli-v2-atlas-spec-provider"
 version = "0.0.2"
 dependencies = [
  "mockall",
@@ -103,7 +103,7 @@ dependencies = [
 name = "atlas-cli-v2-derive"
 version = "0.0.2"
 dependencies = [
- "atlas-cli-v2-atlas-spec",
+ "atlas-cli-v2-atlas-spec-provider",
  "atlas-cli-v2-codegen",
  "darling",
  "proc-macro2",

@@ -10,7 +10,7 @@ repository.workspace = true
 proc-macro = true
 
 [dependencies]
-atlas-cli-v2-atlas-spec = { path = "../atlas-cli-v2-atlas-spec" }
+atlas-cli-v2-atlas-spec-provider = { path = "../atlas-cli-v2-atlas-spec-provider" }
 atlas-cli-v2-codegen = { path = "../atlas-cli-v2-codegen" }
 darling = "0.24.1"
 proc-macro2 = "1.0.107"
@@ -19,7 +19,7 @@ syn = "3.0.10"
 thiserror.workspace = true
 
 [dev-dependencies]
-atlas-cli-v2-atlas-spec = { path = "../atlas-cli-v2-atlas-spec", features = ["mock"] }
+atlas-cli-v2-atlas-spec-provider = { path = "../atlas-cli-v2-atlas-spec-provider", features = ["mock"] }
 tempfile.workspace = true
 trybuild = "1.0.126"
 
