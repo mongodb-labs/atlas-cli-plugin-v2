@@ -5,29 +5,26 @@
 //! types that have no natural `OpenAPI` equivalent and end up as awkward or
 //! ambiguous schemas.
 //!
-//! Each step in this module takes the raw spec (an untyped YAML value) and rewrites one such construct
-//! into a simpler, equivalent one. Code generation then only has to handle the
-//! cleaned-up spec and does not need to know about the quirks of the Java
-//! origin.
+//! Each step in this module takes the raw spec (an untyped YAML value) and
+//! rewrites one such construct into a simpler, equivalent one. Code generation
+//! then only has to handle the cleaned-up spec and does not need to know about
+//! the quirks of the Java origin.
 //!
 //! Steps are kept small and independent so each one can be tested on its own.
-//! Every step implements [`Fix`], lives in its own file, and is listed in
-//! [`fixes`]. [`apply_all`] runs them in that order.
+//! Every step implements [`Fix`], lives in its own file in [`fixes`], and is
+//! listed in [`fixes::all`]. [`apply_all`] runs them in that order.
 
 mod fix;
+pub mod fixes;
+mod pointer;
 
 use serde_json::Value;
 
 pub use fix::Fix;
 
-/// All cleanup steps, in the order they run.
-pub fn fixes() -> Vec<Box<dyn Fix>> {
-    vec![]
-}
-
-/// Runs every fix from [`fixes`] on `spec`, one after the other.
+/// Runs every fix from [`fixes::all`] on `spec`, one after the other.
 pub fn apply_all(spec: &mut Value) {
-    for fix in fixes() {
+    for fix in fixes::all() {
         fix.apply(spec);
     }
 }
