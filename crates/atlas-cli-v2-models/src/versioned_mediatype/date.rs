@@ -76,12 +76,12 @@ impl FromStr for VersionDate {
         let mut parts = s.trim().split('-');
         let (year, month, day) = match (parts.next(), parts.next(), parts.next(), parts.next()) {
             (Some(year), Some(month), Some(day), None) => (year, month, day),
-            _ => return Err(VersionDateParseError::InvalidFormat(s.to_owned())),
+            _ => return Err(VersionDateParseError::Format(s.to_owned())),
         };
 
-        let year = Year::from_str(year).map_err(VersionDateParseError::InvalidYear)?;
-        let month = Month::from_str(month).map_err(VersionDateParseError::InvalidMonth)?;
-        let day = Day::from_str(day).map_err(VersionDateParseError::InvalidDay)?;
+        let year = Year::from_str(year).map_err(VersionDateParseError::Year)?;
+        let month = Month::from_str(month).map_err(VersionDateParseError::Month)?;
+        let day = Day::from_str(day).map_err(VersionDateParseError::Day)?;
 
         Ok(Self { year, month, day })
     }
@@ -91,13 +91,13 @@ impl FromStr for VersionDate {
 pub enum VersionDateParseError {
     /// Input not of the form `YYYY-MM-DD`.
     #[error("invalid version date `{0}`, expected `YYYY-MM-DD`")]
-    InvalidFormat(String),
+    Format(String),
     #[error("invalid year: {0}")]
-    InvalidYear(YearParseError),
+    Year(YearParseError),
     #[error("invalid month: {0}")]
-    InvalidMonth(MonthParseError),
+    Month(MonthParseError),
     #[error("invalid day: {0}")]
-    InvalidDay(DayParseError),
+    Day(DayParseError),
 }
 
 #[cfg(test)]
