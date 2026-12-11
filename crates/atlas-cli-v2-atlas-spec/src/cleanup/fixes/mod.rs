@@ -8,6 +8,7 @@ mod integer_pattern;
 mod object_rest;
 mod one_of_redundant_type;
 mod one_of_with_properties;
+mod string_object_keywords;
 
 use super::Fix;
 
@@ -17,6 +18,7 @@ pub use integer_float_bounds::IntegerFloatBounds;
 pub use integer_pattern::IntegerPattern;
 pub use one_of_redundant_type::OneOfRedundantType;
 pub use one_of_with_properties::OneOfWithProperties;
+pub use string_object_keywords::StringObjectKeywords;
 
 /// All cleanup steps, in the order they run.
 ///
@@ -30,6 +32,7 @@ pub fn all() -> Vec<Box<dyn Fix>> {
         Box::new(OneOfWithProperties),
         Box::new(IntegerFloatBounds),
         Box::new(IntegerPattern),
+        Box::new(StringObjectKeywords),
     ]
 }
 
