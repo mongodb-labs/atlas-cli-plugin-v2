@@ -1,12 +1,46 @@
 //! The cleanup steps. Each fix lives in its own file and is listed in [`all`].
 
+mod all_of_outer_required;
 mod all_of_redundant_type;
+mod object_all_of;
 
 use super::Fix;
 
+pub use all_of_outer_required::AllOfOuterRequired;
 pub use all_of_redundant_type::AllOfRedundantType;
 
 /// All cleanup steps, in the order they run.
+///
+/// `AllOfOuterRequired` must run before `AllOfRedundantType`: the latter only
+/// removes `type` once `required` is gone.
 pub fn all() -> Vec<Box<dyn Fix>> {
-    vec![Box::new(AllOfRedundantType)]
+    vec![Box::new(AllOfOuterRequired), Box::new(AllOfRedundantType)]
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn all_fixes_together_turn_an_inheritance_schema_into_a_plain_all_of() {
+        let mut spec = json!({"components": {"schemas": {"A": {
+            "type": "object",
+            "required": ["a"],
+            "allOf": [{"$ref": "#/x"}, {"type": "object", "properties": {"a": {}}}],
+        }}}});
+
+        for fix in all() {
+            fix.apply(&mut spec);
+        }
+
+        assert_eq!(
+            spec,
+            json!({"components": {"schemas": {"A": {"allOf": [
+                {"$ref": "#/x"},
+                {"type": "object", "required": ["a"], "properties": {"a": {}}},
+            ]}}}})
+        );
+    }
 }

@@ -1,8 +1,7 @@
-use std::mem;
-
-use openapiv3::{AnySchema, Schema, SchemaKind};
+use openapiv3::AnySchema;
 use serde_json::{Map, Value};
 
+use super::object_all_of::object_all_of_rest;
 use crate::cleanup::{Fix, pointer::pointers};
 
 /// Removes `type: object` from a schema that also has an `allOf`.
@@ -32,23 +31,10 @@ impl Fix for AllOfRedundantType {
     }
 }
 
-/// A schema that `openapiv3` parses as `Any`, whose only content is `type: object`
-/// and an `allOf`. Everything else stays untouched, so removing `type` drops nothing.
+/// An object whose only content is `type: object` and an `allOf`. Everything else
+/// stays untouched, so removing `type` drops nothing.
 fn has_redundant_type(schema: &Map<String, Value>) -> bool {
-    let Ok(Schema {
-        schema_kind: SchemaKind::Any(mut any),
-        ..
-    }) = serde_json::from_value(Value::Object(schema.clone()))
-    else {
-        return false;
-    };
-
-    // `take` moves a field out of `any` and leaves its default (`None` or an empty
-    // `Vec`) behind. After taking `typ` and `all_of`, the only way `any` can still
-    // equal `AnySchema::default()` is when every other field was empty to begin with.
-    let is_object = any.typ.take().as_deref() == Some("object");
-    let has_all_of = !mem::take(&mut any.all_of).is_empty();
-    is_object && has_all_of && any == AnySchema::default()
+    object_all_of_rest(schema).is_some_and(|rest| rest == AnySchema::default())
 }
 
 #[cfg(test)]
