@@ -4,12 +4,14 @@ mod all_of_outer_required;
 mod all_of_redundant_type;
 mod object_rest;
 mod one_of_redundant_type;
+mod one_of_with_properties;
 
 use super::Fix;
 
 pub use all_of_outer_required::AllOfOuterRequired;
 pub use all_of_redundant_type::AllOfRedundantType;
 pub use one_of_redundant_type::OneOfRedundantType;
+pub use one_of_with_properties::OneOfWithProperties;
 
 /// All cleanup steps, in the order they run.
 ///
@@ -20,6 +22,7 @@ pub fn all() -> Vec<Box<dyn Fix>> {
         Box::new(AllOfOuterRequired),
         Box::new(AllOfRedundantType),
         Box::new(OneOfRedundantType),
+        Box::new(OneOfWithProperties),
     ]
 }
 
