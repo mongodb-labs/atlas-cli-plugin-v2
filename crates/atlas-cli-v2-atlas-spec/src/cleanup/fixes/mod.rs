@@ -2,6 +2,7 @@
 
 mod all_of_outer_required;
 mod all_of_redundant_type;
+mod all_of_ref_required;
 mod any_schema;
 mod integer_float_bounds;
 mod integer_pattern;
@@ -14,6 +15,7 @@ use super::Fix;
 
 pub use all_of_outer_required::AllOfOuterRequired;
 pub use all_of_redundant_type::AllOfRedundantType;
+pub use all_of_ref_required::AllOfRefRequired;
 pub use integer_float_bounds::IntegerFloatBounds;
 pub use integer_pattern::IntegerPattern;
 pub use one_of_redundant_type::OneOfRedundantType;
@@ -22,11 +24,12 @@ pub use string_object_keywords::StringObjectKeywords;
 
 /// All cleanup steps, in the order they run.
 ///
-/// `AllOfOuterRequired` must run before `AllOfRedundantType`: the latter only
-/// removes `type` once `required` is gone.
+/// `AllOfOuterRequired` and `AllOfRefRequired` must run before `AllOfRedundantType`:
+/// the latter only removes `type` once `required` is gone.
 pub fn all() -> Vec<Box<dyn Fix>> {
     vec![
         Box::new(AllOfOuterRequired),
+        Box::new(AllOfRefRequired),
         Box::new(AllOfRedundantType),
         Box::new(OneOfRedundantType),
         Box::new(OneOfWithProperties),
