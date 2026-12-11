@@ -45,6 +45,11 @@ const SCHEMA_REF_PREFIX: &str = "#/components/schemas/";
 /// - every `oneOf` member extends the base;
 /// - nothing but those subtypes extends the base anywhere in the spec.
 ///
+/// A base class that is also a subtype only qualifies once its own base has copied
+/// its fields into it, because until then one of its object members is a `$ref`. So
+/// the conversion repeats until no base qualifies, from the top of a chain down. A
+/// converted base loses its `allOf`, so this always ends.
+///
 /// Run it after the fixes that move the object part of a base next to its `oneOf`
 /// into an `allOf` member.
 pub struct BaseClassUnion;
@@ -55,20 +60,27 @@ impl Fix for BaseClassUnion {
     }
 
     fn apply(&self, spec: &mut Value) {
-        let Some(schemas) = spec.pointer(SCHEMAS_POINTER).and_then(Value::as_object) else {
-            return;
-        };
-        let plans: Vec<Plan> = schemas
-            .keys()
-            .filter_map(|name| Plan::new(spec, schemas, name))
-            .collect();
+        while convert_bases(spec) {}
+    }
+}
 
-        if let Some(Value::Object(schemas)) = spec.pointer_mut(SCHEMAS_POINTER) {
-            for plan in plans {
-                plan.execute(schemas);
-            }
+/// Converts every base class that qualifies right now. Returns whether there was one.
+fn convert_bases(spec: &mut Value) -> bool {
+    let Some(schemas) = spec.pointer(SCHEMAS_POINTER).and_then(Value::as_object) else {
+        return false;
+    };
+    let plans: Vec<Plan> = schemas
+        .keys()
+        .filter_map(|name| Plan::new(spec, schemas, name))
+        .collect();
+
+    let converted = !plans.is_empty();
+    if let Some(Value::Object(schemas)) = spec.pointer_mut(SCHEMAS_POINTER) {
+        for plan in plans {
+            plan.execute(schemas);
         }
     }
+    converted
 }
 
 /// What to change for one base class, worked out before anything is changed.
@@ -347,6 +359,79 @@ mod tests {
             schema_of(&cleaned, "C"),
             &json!({"allOf": [object_part(), {"type": "object", "properties": {"o": {}}}]})
         );
+    }
+
+    fn chain(middle_extra: Value) -> Value {
+        json!({"components": {"schemas": {
+            "Root": {
+                "discriminator": {"propertyName": "r"},
+                "allOf": [{"type": "object", "properties": {"r": {}}}, one_of(&["Middle"])],
+            },
+            "Middle": {
+                "discriminator": {"propertyName": "m"},
+                "allOf": [
+                    {"$ref": "#/components/schemas/Root"},
+                    {"type": "object", "properties": {"m": {}}},
+                    middle_extra,
+                    one_of(&["Leaf"]),
+                ],
+            },
+            "Leaf": {"allOf": [
+                {"$ref": "#/components/schemas/Middle"},
+                {"type": "object", "properties": {"l": {}}},
+            ]},
+        }}})
+    }
+
+    #[test]
+    fn converts_a_chain_of_base_classes_from_the_top_down() {
+        let cleaned = apply(chain(json!({"description": "x"})));
+
+        assert_eq!(
+            cleaned["components"]["schemas"],
+            json!({
+                "Root": {
+                    "discriminator": {"propertyName": "r"},
+                    "oneOf": one_of(&["Middle"])["oneOf"],
+                },
+                "Middle": {
+                    "discriminator": {"propertyName": "m"},
+                    "oneOf": one_of(&["Leaf"])["oneOf"],
+                },
+                "Leaf": {"allOf": [
+                    {"type": "object", "properties": {"r": {}}},
+                    {"type": "object", "properties": {"m": {}}},
+                    {"description": "x"},
+                    {"type": "object", "properties": {"l": {}}},
+                ]},
+            })
+        );
+    }
+
+    #[test]
+    fn stops_at_a_middle_layer_that_cannot_be_converted() {
+        // a $ref in an object member of the middle layer that is not its base
+        let spec = chain(json!({"$ref": "#/components/schemas/Other"}));
+
+        let cleaned = apply(spec.clone());
+
+        assert_eq!(
+            schema_of(&cleaned, "Root"),
+            &json!({
+                "discriminator": {"propertyName": "r"},
+                "oneOf": one_of(&["Middle"])["oneOf"],
+            })
+        );
+        assert_eq!(
+            schema_of(&cleaned, "Middle")["allOf"],
+            json!([
+                {"type": "object", "properties": {"r": {}}},
+                {"type": "object", "properties": {"m": {}}},
+                {"$ref": "#/components/schemas/Other"},
+                one_of(&["Leaf"]),
+            ])
+        );
+        assert_eq!(schema_of(&cleaned, "Leaf"), schema_of(&spec, "Leaf"));
     }
 
     #[test]
