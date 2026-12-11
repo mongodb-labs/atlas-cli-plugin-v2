@@ -1,7 +1,9 @@
 use std::mem;
 
-use openapiv3::{AnySchema, ReferenceOr, Schema, SchemaKind};
+use openapiv3::{AnySchema, ReferenceOr, Schema};
 use serde_json::{Map, Value};
+
+use super::any_schema::any_schema;
 
 /// Parses `schema` as an object with an `allOf` and returns everything else in it.
 ///
@@ -28,13 +30,7 @@ fn object_rest(
     schema: &Map<String, Value>,
     take_members: fn(&mut AnySchema) -> Vec<ReferenceOr<Schema>>,
 ) -> Option<AnySchema> {
-    let Ok(Schema {
-        schema_kind: SchemaKind::Any(mut any),
-        ..
-    }) = serde_json::from_value(Value::Object(schema.clone()))
-    else {
-        return None;
-    };
+    let mut any = any_schema(schema)?;
 
     // `take` moves a field out of `any` and leaves its default (`None` or an empty
     // `Vec`) behind. Callers can then compare what is left with `AnySchema::default()`.

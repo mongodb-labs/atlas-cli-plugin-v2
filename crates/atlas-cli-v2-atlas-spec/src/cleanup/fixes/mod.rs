@@ -2,7 +2,9 @@
 
 mod all_of_outer_required;
 mod all_of_redundant_type;
+mod any_schema;
 mod integer_float_bounds;
+mod integer_pattern;
 mod object_rest;
 mod one_of_redundant_type;
 mod one_of_with_properties;
@@ -12,6 +14,7 @@ use super::Fix;
 pub use all_of_outer_required::AllOfOuterRequired;
 pub use all_of_redundant_type::AllOfRedundantType;
 pub use integer_float_bounds::IntegerFloatBounds;
+pub use integer_pattern::IntegerPattern;
 pub use one_of_redundant_type::OneOfRedundantType;
 pub use one_of_with_properties::OneOfWithProperties;
 
@@ -26,6 +29,7 @@ pub fn all() -> Vec<Box<dyn Fix>> {
         Box::new(OneOfRedundantType),
         Box::new(OneOfWithProperties),
         Box::new(IntegerFloatBounds),
+        Box::new(IntegerPattern),
     ]
 }
 
