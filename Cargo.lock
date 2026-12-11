@@ -118,6 +118,7 @@ dependencies = [
  "mockall",
  "nutype",
  "openapiv3",
+ "petgraph",
  "serde-saphyr",
  "serde_json",
  "serde_json_path",
@@ -1208,6 +1209,7 @@ dependencies = [
  "fixedbitset",
  "hashbrown 0.15.5",
  "indexmap",
+ "serde",
 ]
 
 [[package]]

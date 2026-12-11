@@ -19,5 +19,6 @@ ureq.workspace = true
 
 [dev-dependencies]
 mockall.workspace = true
+petgraph = "0.8.3"
 serde-saphyr = "2.2.0"
 tempfile.workspace = true
