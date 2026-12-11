@@ -7,11 +7,12 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-nutype = { workspace = true }
+nutype.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
-thiserror = { workspace = true }
+thiserror.workspace = true
 
 [dev-dependencies]
 maplit = "1.0.2"
+rstest = "0.29.1"
 serde-saphyr = "2.2.0"
 serde_json = "1.0.154"
