@@ -15,7 +15,7 @@ use crate::cleanup::{Fix, pointer::pointers};
 /// into the inline member means the same thing.
 ///
 /// Only acts when the schema has nothing else next to `type`, `allOf` and
-/// `required`, and the `allOf` has exactly one inline object member without a
+/// `required`, and the `allOf` has exactly one inline `type: object` member without a
 /// `required` of its own. Run it before `AllOfRedundantType`, which removes the
 /// outer `type` once `required` is gone.
 pub struct AllOfOuterRequired;
@@ -55,20 +55,20 @@ fn move_required_into_inline_member(schema: &mut Map<String, Value>) {
     schema.remove("required");
 }
 
-/// The only member of the `allOf` that is not a `$ref`, if it is an object
-/// without a `required` of its own.
+/// The only member of the `allOf` that is an inline `type: object` schema, if it has
+/// no `required` of its own. Members of other kinds, such as a `$ref` or a `oneOf`,
+/// are not counted.
 fn inline_object_member(schema: &mut Map<String, Value>) -> Option<&mut Map<String, Value>> {
-    let mut inline = schema
+    let mut objects = schema
         .get_mut("allOf")?
         .as_array_mut()?
         .iter_mut()
         .filter_map(Value::as_object_mut)
+        .filter(|member| member.get("type").and_then(Value::as_str) == Some("object"))
         .filter(|member| !member.contains_key("$ref"));
-    let member = inline.next()?;
-    let is_only_one = inline.next().is_none();
-    let is_plain_object = member.get("type").and_then(Value::as_str) == Some("object")
-        && !member.contains_key("required");
-    (is_only_one && is_plain_object).then_some(member)
+    let member = objects.next()?;
+    let is_only_one = objects.next().is_none();
+    (is_only_one && !member.contains_key("required")).then_some(member)
 }
 
 #[cfg(test)]
@@ -131,6 +131,33 @@ mod tests {
                 "type": "object",
                 "allOf": [{"$ref": "#/x"}, {"type": "object", "required": ["a"]}],
             }))
+        );
+    }
+
+    #[test]
+    fn ignores_members_that_are_not_objects_when_it_looks_for_the_inline_member() {
+        let spec = json!({"x": {
+            "type": "object",
+            "required": ["a"],
+            "allOf": [
+                {"$ref": "#/x"},
+                {"type": "object", "properties": {"a": {}}},
+                {"oneOf": [{"$ref": "#/y"}]},
+            ],
+        }});
+
+        let cleaned = apply(spec);
+
+        assert_eq!(
+            cleaned,
+            json!({"x": {
+                "type": "object",
+                "allOf": [
+                    {"$ref": "#/x"},
+                    {"type": "object", "required": ["a"], "properties": {"a": {}}},
+                    {"oneOf": [{"$ref": "#/y"}]},
+                ],
+            }})
         );
     }
 

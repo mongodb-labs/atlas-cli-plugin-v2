@@ -1,5 +1,6 @@
 //! The cleanup steps. Each fix lives in its own file and is listed in [`all`].
 
+mod all_of_one_of;
 mod all_of_outer_required;
 mod all_of_redundant_type;
 mod all_of_ref_required;
@@ -13,6 +14,7 @@ mod string_object_keywords;
 
 use super::Fix;
 
+pub use all_of_one_of::AllOfOneOf;
 pub use all_of_outer_required::AllOfOuterRequired;
 pub use all_of_redundant_type::AllOfRedundantType;
 pub use all_of_ref_required::AllOfRefRequired;
@@ -24,10 +26,12 @@ pub use string_object_keywords::StringObjectKeywords;
 
 /// All cleanup steps, in the order they run.
 ///
-/// `AllOfOuterRequired` and `AllOfRefRequired` must run before `AllOfRedundantType`:
+/// `AllOfOneOf` must run before `AllOfOuterRequired`, which then finds the `required`
+/// next to a plain `allOf`. `AllOfOuterRequired` and `AllOfRefRequired` must run before `AllOfRedundantType`:
 /// the latter only removes `type` once `required` is gone.
 pub fn all() -> Vec<Box<dyn Fix>> {
     vec![
+        Box::new(AllOfOneOf),
         Box::new(AllOfOuterRequired),
         Box::new(AllOfRefRequired),
         Box::new(AllOfRedundantType),
@@ -63,6 +67,40 @@ mod tests {
                 {"$ref": "#/x"},
                 {"type": "object", "required": ["a"], "properties": {"a": {}}},
             ]}}}})
+        );
+    }
+
+    #[test]
+    fn all_fixes_together_turn_a_base_class_that_is_also_a_subclass_into_a_plain_all_of() {
+        let mut spec = json!({"components": {"schemas": {"A": {
+            "type": "object",
+            "required": ["url"],
+            "discriminator": {"propertyName": "kind"},
+            "allOf": [
+                {"$ref": "#/x"},
+                {"type": "object", "properties": {"url": {"type": "string"}}},
+            ],
+            "oneOf": [{"$ref": "#/c"}, {"$ref": "#/d"}],
+        }}}});
+
+        for fix in all() {
+            fix.apply(&mut spec);
+        }
+
+        assert_eq!(
+            spec,
+            json!({"components": {"schemas": {"A": {
+                "discriminator": {"propertyName": "kind"},
+                "allOf": [
+                    {"$ref": "#/x"},
+                    {
+                        "type": "object",
+                        "required": ["url"],
+                        "properties": {"url": {"type": "string"}},
+                    },
+                    {"oneOf": [{"$ref": "#/c"}, {"$ref": "#/d"}]},
+                ],
+            }}}})
         );
     }
 }
