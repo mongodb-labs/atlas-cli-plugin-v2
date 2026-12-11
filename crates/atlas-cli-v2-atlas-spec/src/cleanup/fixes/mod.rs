@@ -5,6 +5,7 @@ mod all_of_outer_required;
 mod all_of_redundant_type;
 mod all_of_ref_required;
 mod any_schema;
+mod base_class_union;
 mod integer_float_bounds;
 mod integer_pattern;
 mod object_rest;
@@ -18,6 +19,7 @@ pub use all_of_one_of::AllOfOneOf;
 pub use all_of_outer_required::AllOfOuterRequired;
 pub use all_of_redundant_type::AllOfRedundantType;
 pub use all_of_ref_required::AllOfRefRequired;
+pub use base_class_union::BaseClassUnion;
 pub use integer_float_bounds::IntegerFloatBounds;
 pub use integer_pattern::IntegerPattern;
 pub use one_of_redundant_type::OneOfRedundantType;
@@ -29,6 +31,8 @@ pub use string_object_keywords::StringObjectKeywords;
 /// `AllOfOneOf` must run before `AllOfOuterRequired`, which then finds the `required`
 /// next to a plain `allOf`. `AllOfOuterRequired` and `AllOfRefRequired` must run before `AllOfRedundantType`:
 /// the latter only removes `type` once `required` is gone.
+/// `BaseClassUnion` must run after `OneOfWithProperties` and `AllOfOneOf`, which
+/// put the `oneOf` and the fields of a base class into their own `allOf` members.
 pub fn all() -> Vec<Box<dyn Fix>> {
     vec![
         Box::new(AllOfOneOf),
@@ -40,6 +44,7 @@ pub fn all() -> Vec<Box<dyn Fix>> {
         Box::new(IntegerFloatBounds),
         Box::new(IntegerPattern),
         Box::new(StringObjectKeywords),
+        Box::new(BaseClassUnion),
     ]
 }
 
@@ -101,6 +106,45 @@ mod tests {
                     {"oneOf": [{"$ref": "#/c"}, {"$ref": "#/d"}]},
                 ],
             }}}})
+        );
+    }
+
+    #[test]
+    fn all_fixes_together_remove_the_cycle_between_a_base_class_and_its_subtype() {
+        let mut spec = json!({"components": {"schemas": {
+            "Base": {
+                "type": "object",
+                "required": ["kind"],
+                "properties": {"kind": {"type": "string"}},
+                "discriminator": {"propertyName": "kind", "mapping": {"c": "#/components/schemas/C"}},
+                "oneOf": [{"$ref": "#/components/schemas/C"}],
+            },
+            "C": {"type": "object", "allOf": [
+                {"$ref": "#/components/schemas/Base"},
+                {"type": "object", "properties": {"x": {"type": "string"}}},
+            ]},
+        }}});
+
+        for fix in all() {
+            fix.apply(&mut spec);
+        }
+
+        assert_eq!(
+            spec,
+            json!({"components": {"schemas": {
+                "Base": {
+                    "discriminator": {"propertyName": "kind", "mapping": {"c": "#/components/schemas/C"}},
+                    "oneOf": [{"$ref": "#/components/schemas/C"}],
+                },
+                "C": {"allOf": [
+                    {
+                        "type": "object",
+                        "required": ["kind"],
+                        "properties": {"kind": {"type": "string"}},
+                    },
+                    {"type": "object", "properties": {"x": {"type": "string"}}},
+                ]},
+            }}})
         );
     }
 }
