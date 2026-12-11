@@ -2,19 +2,25 @@
 
 mod all_of_outer_required;
 mod all_of_redundant_type;
-mod object_all_of;
+mod object_rest;
+mod one_of_redundant_type;
 
 use super::Fix;
 
 pub use all_of_outer_required::AllOfOuterRequired;
 pub use all_of_redundant_type::AllOfRedundantType;
+pub use one_of_redundant_type::OneOfRedundantType;
 
 /// All cleanup steps, in the order they run.
 ///
 /// `AllOfOuterRequired` must run before `AllOfRedundantType`: the latter only
 /// removes `type` once `required` is gone.
 pub fn all() -> Vec<Box<dyn Fix>> {
-    vec![Box::new(AllOfOuterRequired), Box::new(AllOfRedundantType)]
+    vec![
+        Box::new(AllOfOuterRequired),
+        Box::new(AllOfRedundantType),
+        Box::new(OneOfRedundantType),
+    ]
 }
 
 #[cfg(test)]

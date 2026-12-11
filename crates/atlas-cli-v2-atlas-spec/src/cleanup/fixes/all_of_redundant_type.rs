@@ -1,7 +1,7 @@
 use openapiv3::AnySchema;
 use serde_json::{Map, Value};
 
-use super::object_all_of::object_all_of_rest;
+use super::object_rest::object_all_of_rest;
 use crate::cleanup::{Fix, pointer::pointers};
 
 /// Removes `type: object` from a schema that also has an `allOf`.

@@ -3,7 +3,7 @@ use std::mem;
 use openapiv3::AnySchema;
 use serde_json::{Map, Value};
 
-use super::object_all_of::object_all_of_rest;
+use super::object_rest::object_all_of_rest;
 use crate::cleanup::{Fix, pointer::pointers};
 
 /// Moves the outer `required` of an `allOf` schema into its inline object member.
