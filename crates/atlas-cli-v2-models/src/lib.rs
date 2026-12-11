@@ -26,8 +26,10 @@
     )
 )]
 
+pub mod datatypes;
 pub mod git_sha;
 pub mod hierarchy;
 pub mod http_verb;
 pub mod operation_id;
 pub mod spec;
+pub mod versioned_mediatype;

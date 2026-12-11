@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use super::parameter::Parameter;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParameterizedPath {
     pub parts: Vec<Part>,
@@ -10,11 +12,4 @@ pub struct ParameterizedPath {
 pub enum Part {
     Const(String),
     Parameter(Parameter),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Parameter {
-    pub description: String,
-    pub name: String,
-    pub required: bool,
 }
