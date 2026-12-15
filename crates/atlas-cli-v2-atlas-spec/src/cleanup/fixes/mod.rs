@@ -6,12 +6,12 @@ mod all_of_redundant_type;
 mod all_of_ref_required;
 mod any_schema;
 mod base_class_union;
-mod hotfix;
 mod integer_float_bounds;
 mod integer_pattern;
 mod object_rest;
 mod one_of_redundant_type;
 mod one_of_with_properties;
+mod quirks;
 mod string_object_keywords;
 
 use super::Fix;
@@ -29,8 +29,8 @@ pub use string_object_keywords::StringObjectKeywords;
 
 /// All cleanup steps, in the order they run.
 ///
-/// The hotfixes run first, so the other fixes only see the spec without the problems
-/// they work around.
+/// The quirks run first, so the other fixes only see the spec the way `foascli filter`
+/// leaves it.
 /// `AllOfOneOf` must run before `AllOfOuterRequired`, which then finds the `required`
 /// next to a plain `allOf`. `AllOfOuterRequired` and `AllOfRefRequired` must run before `AllOfRedundantType`:
 /// the latter only removes `type` once `required` is gone.
@@ -49,7 +49,7 @@ pub fn all() -> Vec<Box<dyn Fix>> {
         Box::new(StringObjectKeywords),
         Box::new(BaseClassUnion),
     ];
-    hotfix::all().into_iter().chain(fixes).collect()
+    quirks::all().into_iter().chain(fixes).collect()
 }
 
 #[cfg(test)]
@@ -153,8 +153,8 @@ mod tests {
     }
 
     #[test]
-    fn all_fixes_together_keep_an_alibaba_schema_out_of_the_union_of_its_base_class() {
-        let mut spec = json!({"components": {"schemas": {
+    fn all_fixes_together_keep_an_unlisted_subtype_out_of_the_union_of_its_base_class() {
+        let mut spec = json!({"paths": {"/x": {"$ref": "#/components/schemas/Base"}}, "components": {"schemas": {
             "Base": {
                 "type": "object",
                 "properties": {"kind": {"type": "string"}},
@@ -162,7 +162,7 @@ mod tests {
                 "oneOf": [{"$ref": "#/components/schemas/C"}],
             },
             "C": {"allOf": [{"$ref": "#/components/schemas/Base"}, {"type": "object"}]},
-            "AlibabaRegionConfig": {"allOf": [
+            "Unlisted": {"allOf": [
                 {"$ref": "#/components/schemas/Base"},
                 {"type": "object"},
             ]},
