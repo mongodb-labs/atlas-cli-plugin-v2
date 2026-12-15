@@ -6,6 +6,7 @@ mod all_of_redundant_type;
 mod all_of_ref_required;
 mod any_schema;
 mod base_class_union;
+mod hotfix;
 mod integer_float_bounds;
 mod integer_pattern;
 mod object_rest;
@@ -28,13 +29,15 @@ pub use string_object_keywords::StringObjectKeywords;
 
 /// All cleanup steps, in the order they run.
 ///
+/// The hotfixes run first, so the other fixes only see the spec without the problems
+/// they work around.
 /// `AllOfOneOf` must run before `AllOfOuterRequired`, which then finds the `required`
 /// next to a plain `allOf`. `AllOfOuterRequired` and `AllOfRefRequired` must run before `AllOfRedundantType`:
 /// the latter only removes `type` once `required` is gone.
 /// `BaseClassUnion` must run after `OneOfWithProperties` and `AllOfOneOf`, which
 /// put the `oneOf` and the fields of a base class into their own `allOf` members.
 pub fn all() -> Vec<Box<dyn Fix>> {
-    vec![
+    let fixes: Vec<Box<dyn Fix>> = vec![
         Box::new(AllOfOneOf),
         Box::new(AllOfOuterRequired),
         Box::new(AllOfRefRequired),
@@ -45,7 +48,8 @@ pub fn all() -> Vec<Box<dyn Fix>> {
         Box::new(IntegerPattern),
         Box::new(StringObjectKeywords),
         Box::new(BaseClassUnion),
-    ]
+    ];
+    hotfix::all().into_iter().chain(fixes).collect()
 }
 
 #[cfg(test)]
@@ -145,6 +149,34 @@ mod tests {
                     {"type": "object", "properties": {"x": {"type": "string"}}},
                 ]},
             }}})
+        );
+    }
+
+    #[test]
+    fn all_fixes_together_keep_an_alibaba_schema_out_of_the_union_of_its_base_class() {
+        let mut spec = json!({"components": {"schemas": {
+            "Base": {
+                "type": "object",
+                "properties": {"kind": {"type": "string"}},
+                "discriminator": {"propertyName": "kind"},
+                "oneOf": [{"$ref": "#/components/schemas/C"}],
+            },
+            "C": {"allOf": [{"$ref": "#/components/schemas/Base"}, {"type": "object"}]},
+            "AlibabaRegionConfig": {"allOf": [
+                {"$ref": "#/components/schemas/Base"},
+                {"type": "object"},
+            ]},
+        }}});
+
+        for fix in all() {
+            fix.apply(&mut spec);
+        }
+
+        let schemas = spec["components"]["schemas"].as_object().unwrap();
+        assert_eq!(schemas.keys().collect::<Vec<_>>(), ["Base", "C"]);
+        assert_eq!(
+            schemas["Base"]["oneOf"],
+            json!([{"$ref": "#/components/schemas/C"}])
         );
     }
 }
