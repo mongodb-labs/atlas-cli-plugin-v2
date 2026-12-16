@@ -7,6 +7,7 @@ mod all_of_redundant_type;
 mod all_of_ref_required;
 mod any_schema;
 mod base_class_union;
+mod discriminator_standalone_union;
 mod discriminator_union;
 mod integer_float_bounds;
 mod integer_pattern;
@@ -24,6 +25,7 @@ pub use all_of_outer_required::AllOfOuterRequired;
 pub use all_of_redundant_type::AllOfRedundantType;
 pub use all_of_ref_required::AllOfRefRequired;
 pub use base_class_union::BaseClassUnion;
+pub use discriminator_standalone_union::DiscriminatorStandaloneUnion;
 pub use discriminator_union::DiscriminatorUnion;
 pub use integer_float_bounds::IntegerFloatBounds;
 pub use integer_pattern::IntegerPattern;
@@ -57,6 +59,7 @@ pub fn all() -> Vec<Box<dyn Fix>> {
         Box::new(IntegerPattern),
         Box::new(StringObjectKeywords),
         Box::new(DiscriminatorUnion),
+        Box::new(DiscriminatorStandaloneUnion),
         Box::new(BaseClassUnion),
         Box::new(AllOfDiscriminator),
     ];

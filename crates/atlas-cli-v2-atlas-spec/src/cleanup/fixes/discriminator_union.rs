@@ -76,7 +76,7 @@ impl Fix for DiscriminatorUnion {
 
 /// The names of the schemas in the `discriminator.mapping`, in order, each once, if
 /// `schema` has the shape of a base class that only has a `discriminator`.
-fn mapped_subtypes(schema: &Value) -> Option<Vec<String>> {
+pub(super) fn mapped_subtypes(schema: &Value) -> Option<Vec<String>> {
     let schema = schema.as_object()?;
     let is_plain_object = schema.get("type").and_then(Value::as_str) == Some("object")
         && schema
