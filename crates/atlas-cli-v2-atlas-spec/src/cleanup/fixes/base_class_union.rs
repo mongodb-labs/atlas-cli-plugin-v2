@@ -2,8 +2,8 @@ use serde_json::{Map, Value, json};
 
 use crate::cleanup::Fix;
 
-const SCHEMAS_POINTER: &str = "/components/schemas";
-const SCHEMA_REF_PREFIX: &str = "#/components/schemas/";
+pub(super) const SCHEMAS_POINTER: &str = "/components/schemas";
+pub(super) const SCHEMA_REF_PREFIX: &str = "#/components/schemas/";
 
 /// Turns a base class into a pure `oneOf` of its subtypes and moves its fields into
 /// the subtypes.
@@ -41,7 +41,10 @@ const SCHEMA_REF_PREFIX: &str = "#/components/schemas/";
 /// when all of this holds:
 ///
 /// - the last member of its `allOf` has nothing but a `oneOf` of plain `$ref`s, and
-///   the other members are not `$ref`s and there is at least one;
+///   optionally a `discriminator`, and the other members are not `$ref`s and there is
+///   at least one;
+/// - the `discriminator` is on the base or on that member, not both. One on the member
+///   moves to the base;
 /// - every `oneOf` member extends the base;
 /// - nothing but those subtypes extends the base anywhere in the spec.
 ///
@@ -92,6 +95,8 @@ struct Plan {
     object_members: Vec<Value>,
     /// The `oneOf` of the new union: the listed subtypes, then the unlisted ones.
     one_of: Vec<Value>,
+    /// The `discriminator` of the `oneOf` member, to put on the base itself.
+    member_discriminator: Option<Value>,
     subtypes: Vec<String>,
 }
 
@@ -99,7 +104,7 @@ impl Plan {
     fn new(spec: &Value, schemas: &Map<String, Value>, base: &str) -> Option<Self> {
         let reference = schema_ref(base);
         let (last, object_members) = schemas.get(base)?.get("allOf")?.as_array()?.split_last()?;
-        let listed = one_of_members(last)?;
+        let (listed, member_discriminator) = one_of_members(last)?;
         let subtypes: Vec<&String> = schemas
             .iter()
             .filter(|(_, schema)| extends(schema, &reference) > 0)
@@ -120,7 +125,11 @@ impl Plan {
             let name = plain_ref(member).and_then(|r| r.strip_prefix(SCHEMA_REF_PREFIX));
             name.is_some_and(|name| subtypes.iter().any(|subtype| *subtype == name))
         });
-        let has_discriminator = schemas[base].get("discriminator").is_some();
+        let outer_discriminator = schemas[base].get("discriminator");
+        if outer_discriminator.is_some() && member_discriminator.is_some() {
+            return None;
+        }
+        let has_discriminator = outer_discriminator.or(member_discriminator).is_some();
         let unlisted = if has_discriminator { unlisted } else { vec![] };
         let extending: usize = schemas
             .values()
@@ -138,6 +147,7 @@ impl Plan {
             reference,
             object_members: object_members.to_vec(),
             one_of: listed.iter().cloned().chain(unlisted).collect(),
+            member_discriminator: member_discriminator.cloned(),
             subtypes: subtypes.into_iter().cloned().collect(),
         })
     }
@@ -154,6 +164,9 @@ impl Plan {
         if let Some(Value::Object(base)) = schemas.get_mut(&self.base) {
             base.remove("allOf");
             base.insert("oneOf".to_owned(), Value::Array(self.one_of));
+            if let Some(discriminator) = self.member_discriminator {
+                base.insert("discriminator".to_owned(), discriminator);
+            }
         }
     }
 
@@ -169,20 +182,23 @@ impl Plan {
     }
 }
 
-fn schema_ref(name: &str) -> String {
+pub(super) fn schema_ref(name: &str) -> String {
     format!("{SCHEMA_REF_PREFIX}{name}")
 }
 
-/// The members of a `oneOf` of plain `$ref`s, if `member` has nothing else.
-fn one_of_members(member: &Value) -> Option<&Vec<Value>> {
+/// The members of a `oneOf` of plain `$ref`s, and the `discriminator` next to it if
+/// there is one, if `member` has nothing else.
+fn one_of_members(member: &Value) -> Option<(&Vec<Value>, Option<&Value>)> {
     let object = member.as_object()?;
     let one_of = object.get("oneOf")?.as_array()?;
-    let is_plain = object.len() == 1 && one_of.iter().all(|member| plain_ref(member).is_some());
-    (is_plain && !one_of.is_empty()).then_some(one_of)
+    let discriminator = object.get("discriminator");
+    let has_nothing_else = object.len() == 1 + usize::from(discriminator.is_some());
+    let is_plain = one_of.iter().all(|member| plain_ref(member).is_some());
+    (has_nothing_else && is_plain && !one_of.is_empty()).then_some((one_of, discriminator))
 }
 
 /// The `$ref` of an object that has nothing but a `$ref`.
-fn plain_ref(member: &Value) -> Option<&str> {
+pub(super) fn plain_ref(member: &Value) -> Option<&str> {
     let object = member.as_object()?;
     if object.len() != 1 {
         return None;
@@ -191,7 +207,7 @@ fn plain_ref(member: &Value) -> Option<&str> {
 }
 
 /// How many members of the `allOf` of `schema` are a plain `$ref` to `reference`.
-fn extends(schema: &Value, reference: &str) -> usize {
+pub(super) fn extends(schema: &Value, reference: &str) -> usize {
     schema
         .get("allOf")
         .and_then(Value::as_array)
@@ -204,7 +220,7 @@ fn extends(schema: &Value, reference: &str) -> usize {
 }
 
 /// How many `allOf` members in the whole spec are a plain `$ref` to `reference`.
-fn count_extending(value: &Value, reference: &str) -> usize {
+pub(super) fn count_extending(value: &Value, reference: &str) -> usize {
     match value {
         Value::Object(object) => {
             extends(value, reference)
@@ -299,6 +315,49 @@ mod tests {
                 &json!({"allOf": [object_part(), {"properties": {name: {}}}]})
             );
         }
+    }
+
+    #[test]
+    fn moves_the_discriminator_of_the_one_of_member_to_the_base() {
+        let discriminator = json!({"propertyName": "kind", "mapping": {"c": "#/x"}});
+        let mut base = base(&["C"]);
+        base.as_object_mut().unwrap().remove("discriminator");
+        base["allOf"][1]["discriminator"] = discriminator.clone();
+
+        let cleaned = apply(spec(base, &["C"]));
+
+        assert_eq!(
+            schema_of(&cleaned, "Base"),
+            &json!({
+                "description": "d",
+                "title": "t",
+                "discriminator": discriminator,
+                "oneOf": one_of(&["C"])["oneOf"],
+            })
+        );
+    }
+
+    #[test]
+    fn adds_unlisted_subtypes_for_a_discriminator_in_the_one_of_member() {
+        let mut base = base(&["D"]);
+        base.as_object_mut().unwrap().remove("discriminator");
+        base["allOf"][1]["discriminator"] = json!({"propertyName": "kind"});
+
+        let cleaned = apply(spec(base, &["C", "D"]));
+
+        assert_eq!(
+            schema_of(&cleaned, "Base")["oneOf"],
+            one_of(&["D", "C"])["oneOf"]
+        );
+    }
+
+    #[test]
+    fn leaves_a_base_with_a_discriminator_on_both_the_base_and_the_member() {
+        let mut base = base(&["C"]);
+        base["allOf"][1]["discriminator"] = json!({"propertyName": "kind"});
+        let before = spec(base, &["C"]);
+
+        assert_eq!(apply(before.clone()), before);
     }
 
     #[test]
