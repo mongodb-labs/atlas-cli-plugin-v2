@@ -1,0 +1,690 @@
+use std::collections::{BTreeSet, HashMap};
+
+use nickel_lang_core::{
+    eval::{cache::CacheImpl, value::Container},
+    program::ProgramBuilder,
+};
+use serde_json::Value;
+
+use crate::{
+    InputError, InputField, NickelProgramError, ParseError, ParseValidationError, RenderError,
+    TemplateInput,
+    input::{InputType, parse_input_field, parse_input_value},
+};
+
+/// A parsed Nickel request template.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Template {
+    operation_id: String,
+    api_version: String,
+    input: Vec<InputField>,
+    source: String,
+}
+
+impl Template {
+    pub fn operation_id(&self) -> &str {
+        &self.operation_id
+    }
+
+    pub fn api_version(&self) -> &str {
+        &self.api_version
+    }
+
+    /// Returns input metadata in template declaration order.
+    ///
+    /// Raw `key=value` strings passed to [`Template::parse_inputs`] are matched to these
+    /// fields by name.
+    pub fn input(&self) -> &[InputField] {
+        &self.input
+    }
+
+    pub fn parse(source: &str) -> Result<Self, ParseError> {
+        let source_name = "<unknown>";
+        let mut program = ProgramBuilder::new()
+            .add_source_string(source, source_name)
+            .build::<CacheImpl>()
+            .map_err(ParseError::Build)?;
+        let value = match program.eval_record_spine() {
+            Ok(value) => value,
+            Err(error) => {
+                return Err(ParseError::Nickel {
+                    operation_id: source_name.to_owned(),
+                    source: NickelProgramError::new(error, program.files()),
+                });
+            }
+        };
+        let record = match value.as_record() {
+            Some(Container::Alloc(record)) => record,
+            _ => {
+                return Err(ParseError::validation(
+                    source_name,
+                    ParseValidationError::MustBeRecord("template"),
+                ));
+            }
+        };
+
+        let operation_id = required_string(
+            record.fields.get(&ident("operation_id")),
+            source_name,
+            "operation_id",
+        )?;
+        let source_name = operation_id.as_str();
+        if !operation_id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric())
+            || !operation_id
+                .chars()
+                .next()
+                .is_some_and(|character| character.is_ascii_alphabetic())
+        {
+            return Err(ParseError::validation(
+                source_name,
+                ParseValidationError::InvalidOperationId,
+            ));
+        }
+        let api_version = required_string(
+            record.fields.get(&ident("api_version")),
+            source_name,
+            "api_version",
+        )?;
+        let input_field = record.fields.get(&ident("input")).ok_or_else(|| {
+            ParseError::validation(source_name, ParseValidationError::MissingField("input"))
+        })?;
+        if !input_field.metadata.not_exported() {
+            return Err(ParseError::validation(
+                source_name,
+                ParseValidationError::NotExported("input"),
+            ));
+        }
+
+        let input_value = input_field
+            .value
+            .as_ref()
+            .and_then(|value| value.as_record())
+            .ok_or_else(|| {
+                ParseError::validation(source_name, ParseValidationError::MustBeRecord("input"))
+            })?;
+        let mut inputs = Vec::new();
+        if let Container::Alloc(input_record) = input_value {
+            inputs.reserve(input_record.fields.len());
+            for (field_name, field) in &input_record.fields {
+                inputs.push(parse_input_field(
+                    source_name,
+                    source,
+                    field_name.label(),
+                    field,
+                )?);
+            }
+        }
+
+        let mut names = BTreeSet::new();
+        for input in &inputs {
+            if !names.insert(&input.name) {
+                return Err(ParseError::validation(
+                    source_name,
+                    ParseValidationError::DuplicateInputField(input.name.clone()),
+                ));
+            }
+        }
+
+        for output in ["url_parameters", "query_parameters", "request"] {
+            let field = record.fields.get(&ident(output)).ok_or_else(|| {
+                ParseError::validation(source_name, ParseValidationError::MissingField(output))
+            })?;
+            if field.metadata.not_exported() {
+                return Err(ParseError::validation(
+                    source_name,
+                    ParseValidationError::MustBeExported(output),
+                ));
+            }
+            if field
+                .value
+                .as_ref()
+                .is_none_or(|value| value.as_record().is_none())
+            {
+                return Err(ParseError::validation(
+                    source_name,
+                    ParseValidationError::MustBeRecord(output),
+                ));
+            }
+        }
+
+        Ok(Self {
+            operation_id,
+            api_version,
+            input: inputs,
+            source: source.to_owned(),
+        })
+    }
+
+    /// Parses raw `key=value` inputs into typed values for [`Template::render`].
+    ///
+    /// Each string is split on its first `=`. Repeating a key supplies multiple values
+    /// to an `Array String` field in occurrence order; scalar fields require exactly one
+    /// value. Missing fields use their defaults, and optional fields without defaults are
+    /// omitted. Unknown keys and scalar keys supplied multiple times are rejected.
+    pub fn parse_inputs(&self, inputs: &[String]) -> Result<TemplateInput, InputError> {
+        let mut raw_values: HashMap<&str, Vec<&str>> = HashMap::new();
+        for input in inputs {
+            let Some((name, value)) = input.split_once('=') else {
+                return Err(InputError::InvalidPair {
+                    operation_id: self.operation_id.clone(),
+                    input: input.clone(),
+                });
+            };
+            if name.is_empty() {
+                return Err(InputError::InvalidPair {
+                    operation_id: self.operation_id.clone(),
+                    input: input.clone(),
+                });
+            }
+            if !self.input.iter().any(|field| field.name == name) {
+                return Err(InputError::UnknownInput {
+                    operation_id: self.operation_id.clone(),
+                    field: name.to_owned(),
+                });
+            }
+            raw_values.entry(name).or_default().push(value);
+        }
+
+        let mut values = serde_json::Map::new();
+        for field in &self.input {
+            if let Some(raw) = raw_values.get(field.name.as_str()) {
+                let value =
+                    parse_input_value(field, raw).map_err(|source| InputError::InvalidInput {
+                        operation_id: self.operation_id.clone(),
+                        field: field.name.clone(),
+                        source,
+                    })?;
+                values.insert(field.name.clone(), value);
+            } else if let Some(default) = &field.default {
+                values.insert(field.name.clone(), default.clone());
+            } else if field.required {
+                return Err(InputError::MissingInput {
+                    operation_id: self.operation_id.clone(),
+                    field: field.name.clone(),
+                });
+            }
+        }
+        Ok(TemplateInput { values })
+    }
+
+    /// Renders the template with typed values returned by [`Template::parse_inputs`].
+    pub fn render(&self, input: &TemplateInput) -> Result<Value, RenderError> {
+        let enum_fields = self
+            .input
+            .iter()
+            .filter(|field| matches!(field.value_type, InputType::Enum(_)))
+            .map(|field| field.name.as_str())
+            .collect::<Vec<_>>();
+        crate::runtime::render_source(
+            &self.operation_id,
+            &self.source,
+            &enum_fields,
+            &input.values,
+        )
+    }
+}
+
+fn required_string(
+    field: Option<&nickel_lang_core::term::record::Field>,
+    source_name: &str,
+    name: &'static str,
+) -> Result<String, ParseError> {
+    let field = field.ok_or_else(|| {
+        ParseError::validation(source_name, ParseValidationError::MissingField(name))
+    })?;
+    if !field.metadata.not_exported() {
+        return Err(ParseError::validation(
+            source_name,
+            ParseValidationError::NotExported(name),
+        ));
+    }
+    field
+        .value
+        .as_ref()
+        .and_then(|value| serde_json::to_value(value).ok())
+        .and_then(|value| value.as_str().map(ToOwned::to_owned))
+        .ok_or_else(|| {
+            ParseError::validation(source_name, ParseValidationError::MustBeString(name))
+        })
+}
+
+fn ident(name: &str) -> nickel_lang_core::identifier::LocIdent {
+    nickel_lang_core::identifier::Ident::new(name).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const VALID: &str = include_str!("../tests/fixtures/valid.ncl");
+    const MINIMAL: &str = include_str!("../tests/fixtures/minimal.ncl");
+
+    fn with_input(field: &str) -> String {
+        MINIMAL.replace(
+            "  input | not_exported = {},",
+            &format!("  input | not_exported = {{ {field} }},"),
+        )
+    }
+
+    fn without_line(source: &str, line: &str) -> String {
+        source
+            .lines()
+            .filter(|current| *current != line)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn parses_metadata_in_declaration_order() {
+        let template = Template::parse(VALID).unwrap();
+        assert_eq!(template.operation_id(), "createCluster");
+        assert_eq!(template.api_version(), "2023-02-01");
+        let names: Vec<_> = template
+            .input()
+            .iter()
+            .map(|field| field.name.as_str())
+            .collect();
+        assert_eq!(
+            names,
+            ["groupId", "limit", "count", "backup", "tags", "tier"]
+        );
+    }
+
+    #[test]
+    fn allows_empty_input() {
+        let template = Template::parse(MINIMAL).unwrap();
+        assert!(template.input().is_empty());
+    }
+
+    #[test]
+    fn rejects_malformed_template() {
+        assert!(matches!(
+            Template::parse("{"),
+            Err(ParseError::Nickel { .. })
+        ));
+    }
+
+    #[test]
+    fn formats_nickel_program_errors_as_diagnostics() {
+        let error = Template::parse("{").unwrap_err();
+        let ParseError::Nickel { source, .. } = error else {
+            panic!("expected a Nickel parse error");
+        };
+        let message = source.to_string();
+        assert!(message.contains("error"), "{message}");
+        assert!(!message.contains("ParseErrors"), "{message}");
+    }
+
+    #[test]
+    fn rejects_template_evaluation_failure() {
+        let source = MINIMAL.replace("\"createCluster\"", "1 + \"bad\"");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Nickel { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_non_record_template() {
+        assert!(matches!(
+            Template::parse("1"),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_missing_operation_id() {
+        let source = without_line(
+            MINIMAL,
+            "  operation_id | not_exported = \"createCluster\",",
+        );
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_missing_operation_id_with_windows_line_endings() {
+        let source = MINIMAL.replace("\r\n", "\n").replace('\n', "\r\n");
+        let source = without_line(
+            &source,
+            "  operation_id | not_exported = \"createCluster\",",
+        );
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_non_string_operation_id() {
+        let source = MINIMAL.replace("\"createCluster\"", "1");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_unexported_operation_id() {
+        let source = MINIMAL.replace("operation_id | not_exported", "operation_id");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_operation_id() {
+        let source = MINIMAL.replace("createCluster", "get_cluster");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_unexported_api_version() {
+        let source = MINIMAL.replace("api_version | not_exported", "api_version");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_missing_api_version() {
+        let source = without_line(MINIMAL, "  api_version | not_exported = \"2023-02-01\",");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_missing_input() {
+        let source = without_line(MINIMAL, "  input | not_exported = {},");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_unexported_input() {
+        let source = MINIMAL.replace("input | not_exported", "input");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_non_record_input() {
+        let source = MINIMAL.replace(
+            "  input | not_exported = {},",
+            "  input | not_exported = 1,",
+        );
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_input_identifier() {
+        let source = with_input("\"foo-bar\" | String | doc \"foo\"");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_missing_doc() {
+        let source = with_input("foo | String");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_missing_annotation() {
+        let source = with_input("foo | doc \"foo\"");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_dyn_annotation() {
+        let source = with_input("foo | Dyn | doc \"foo\"");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_unsupported_annotation() {
+        let source = VALID.replace("Array String", "Array Number");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_empty_input_field_name() {
+        let source = with_input("\"\" | String | doc \"foo\"");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_default_type_mismatch() {
+        let source = with_input("foo | String | doc \"foo\" | default = { a = 1 }");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Nickel { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_default_annotation_without_value() {
+        let source = with_input("foo | String | doc \"foo\" | default");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_default_evaluation_failure() {
+        let source = with_input("foo | String | doc \"foo\" | default = input.missing");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Nickel { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_default_serialization_failure() {
+        let source = with_input("foo | String | doc \"foo\" | default = { a = fun x => x }");
+        assert!(Template::parse(&source).is_err());
+    }
+
+    #[test]
+    fn rejects_missing_output() {
+        let source = without_line(MINIMAL, "  request = {},");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_unexported_output() {
+        let source = MINIMAL.replace("  request = {},", "  request | not_exported = {},");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_non_record_output() {
+        let source = MINIMAL.replace("  request = {},", "  request = 1,");
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Validation { .. })
+        ));
+    }
+
+    const EXAMPLE: &str = include_str!("../tests/fixtures/example.ncl");
+
+    fn raw_inputs(inputs: &[(&str, &str)]) -> Vec<String> {
+        inputs
+            .iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect()
+    }
+
+    fn parse(template: &Template, inputs: &[(&str, &str)]) -> Result<TemplateInput, InputError> {
+        template.parse_inputs(&raw_inputs(inputs))
+    }
+
+    fn render(template: &Template, inputs: &[(&str, &str)]) -> Result<Value, RenderError> {
+        let inputs = parse(template, inputs).unwrap();
+        template.render(&inputs)
+    }
+
+    #[test]
+    fn renders_named_values_and_defaults() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        let output = render(&template, &[("example", "example"), ("groupId", "group")]).unwrap();
+        assert_eq!(output["url_parameters"]["groupId"], "group");
+        assert_eq!(output["request"]["example"], "example");
+        assert_eq!(output["request"]["count"], 1.0);
+        assert_eq!(output["request"]["tags"], serde_json::json!([]));
+        assert_eq!(output["request"]["tier"], "M2");
+    }
+
+    #[test]
+    fn rejects_missing_required_and_unknown_inputs() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        assert!(matches!(
+            parse(&template, &[]),
+            Err(InputError::MissingInput { .. })
+        ));
+        assert!(matches!(
+            parse(&template, &[("unknown", "a")]),
+            Err(InputError::UnknownInput { .. })
+        ));
+    }
+
+    #[test]
+    fn parses_numbers_booleans_arrays_and_enums() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        let output = render(
+            &template,
+            &[
+                ("example", "example"),
+                ("groupId", "group"),
+                ("limit", "42"),
+                ("count", "3"),
+                ("backup", "true"),
+                ("tags", "a"),
+                ("tags", "b"),
+                ("tier", "M5"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(output["query_parameters"]["limit"], 42.0);
+        assert_eq!(output["request"]["count"], 3.0);
+        assert_eq!(output["request"]["backupEnabled"], true);
+        assert_eq!(output["request"]["tags"], serde_json::json!(["a", "b"]));
+        assert_eq!(output["request"]["tier"], "M5");
+    }
+
+    #[test]
+    fn preserves_empty_string_array_items() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        let output = render(&template, &[("groupId", "group"), ("tags", "")]).unwrap();
+        assert_eq!(output["request"]["tags"], serde_json::json!([""]));
+    }
+
+    #[test]
+    fn splits_raw_inputs_only_on_the_first_equals_sign() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        let output = render(&template, &[("groupId", "group=with=equals")]).unwrap();
+        assert_eq!(output["url_parameters"]["groupId"], "group=with=equals");
+    }
+
+    #[test]
+    fn rejects_malformed_raw_inputs() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        assert!(matches!(
+            template.parse_inputs(&["groupId".to_owned()]),
+            Err(InputError::InvalidPair { .. })
+        ));
+        assert!(matches!(
+            template.parse_inputs(&["=group".to_owned()]),
+            Err(InputError::InvalidPair { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_duplicate_scalar_inputs() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        assert!(matches!(
+            parse(&template, &[("groupId", "a"), ("groupId", "b")]),
+            Err(InputError::InvalidInput {
+                source: crate::InputValueError::ExpectedSingleValue,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_typed_values() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        assert!(matches!(
+            parse(
+                &template,
+                &[("groupId", "group"), ("limit", "not-a-number")]
+            ),
+            Err(InputError::InvalidInput { .. })
+        ));
+        assert!(matches!(
+            parse(&template, &[("groupId", "group"), ("tier", "M42")]),
+            Err(InputError::InvalidInput { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_integer_and_boolean_inputs() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        assert!(matches!(
+            parse(
+                &template,
+                &[("groupId", "group"), ("count", "not-an-integer")]
+            ),
+            Err(InputError::InvalidInput { .. })
+        ));
+        assert!(matches!(
+            parse(
+                &template,
+                &[("groupId", "group"), ("backup", "not-a-boolean")]
+            ),
+            Err(InputError::InvalidInput { .. })
+        ));
+    }
+}

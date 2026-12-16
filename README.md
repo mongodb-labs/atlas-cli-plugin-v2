@@ -16,18 +16,21 @@ atlas plugin install mongodb-labs/atlas-cli-plugin-v2
 
 ## Structure
 
-The v2 command tree will be generated at compile time from the Atlas API spec, pinned to a commit of [mongodb/openapi](https://github.com/mongodb/openapi). None of that exists yet. The work is split over four crates:
+The v2 command tree will be generated at compile time from the Atlas API spec, pinned to a commit of [mongodb/openapi](https://github.com/mongodb/openapi). None of that exists yet. The work is split over five crates:
 
 ```
 atlas-cli-plugin-v2
 ├── crates
-│   ├── atlas-cli-v2-plugin    the binary the Atlas CLI runs
-│   ├── atlas-cli-v2-derive    the macro that expands the tree into clap commands
-│   ├── atlas-cli-v2-codegen   turns the models crate into Rust tokens
-│   └── atlas-cli-v2-models    the typed model of the spec and the CLI hierarchy
-├── Cargo.toml                 workspace manifest
-└── dist-workspace.toml        cargo-dist release config
+│   ├── atlas-cli-v2-plugin       the binary the Atlas CLI runs
+│   ├── atlas-cli-v2-derive       the macro that expands the tree into clap commands
+│   ├── atlas-cli-v2-codegen      turns the models crate into Rust tokens
+│   ├── atlas-cli-v2-models       the typed model of the spec and the CLI hierarchy
+│   └── atlas-cli-v2-templates    built-in Nickel request templates and runtime
+├── Cargo.toml                    workspace manifest
+└── dist-workspace.toml           cargo-dist release config
 ```
+
+Template content is supplied directly to `Template::parse`; no built-in template assets are included yet. At runtime, `Template::render` evaluates the template with positional string inputs to produce `url_parameters`, `query_parameters`, and `request` as JSON. The templates crate currently has no dependencies on other workspace crates.
 
 Dependencies point one way, from the binary down to the model:
 
