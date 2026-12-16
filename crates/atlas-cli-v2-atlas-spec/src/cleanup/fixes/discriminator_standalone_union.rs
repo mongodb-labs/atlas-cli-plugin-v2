@@ -19,14 +19,14 @@ const OBJECT_KEYS: [&str; 3] = ["type", "properties", "required"];
 /// of the base are redundant:
 ///
 /// ```yaml
-/// # before                          # after
-/// Base:                             Base:
-///   type: object                      discriminator: { ... }
-///   properties: { kind: ..., v: ... } oneOf: [A, B]
+/// Base:                                 Base:
+///   type: object                          discriminator: { ... }
+///   properties: { kind: ..., v: ... }     oneOf: [A, B]
 ///   discriminator:
 ///     propertyName: kind
 ///     mapping: { a: A, b: B }
-/// A:                                A: (unchanged)
+///
+/// A:                                    A: (unchanged)
 ///   type: object
 ///   properties: { kind: ..., v: ... }
 /// ```

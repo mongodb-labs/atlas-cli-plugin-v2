@@ -9,7 +9,14 @@ use crate::cleanup::{Fix, pointer::pointers};
 /// The Java inheritance pattern is written as an `allOf` of a `$ref` and an
 /// inline object, with `type: object` repeated on the outer schema. `openapiv3`
 /// cannot combine a `type` with an `allOf` and falls back to `SchemaKind::Any`.
-/// The outer `type` adds nothing, because every `allOf` member is an object.
+/// The outer `type` adds nothing, because every `allOf` member is an object:
+///
+/// ```yaml
+/// type: object            allOf:
+/// allOf:                    - B
+///   - B                     - type: object
+///   - type: object
+/// ```
 ///
 /// A schema with anything else next to the `allOf`, such as `properties` or
 /// `required`, is left alone.

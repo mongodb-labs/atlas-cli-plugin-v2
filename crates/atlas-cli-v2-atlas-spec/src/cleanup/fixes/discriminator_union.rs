@@ -14,14 +14,12 @@ const OBJECT_KEYS: [&str; 3] = ["type", "properties", "required"];
 /// subtype extends the base with an `allOf`, but the base has no `oneOf`:
 ///
 /// ```yaml
-/// # before                          # after this fix
-/// Base:                             Base:
-///   type: object
-///   properties: { kind: ... }         allOf:
-///   discriminator:                      - type: object
-///     propertyName: kind                  properties: { kind: ... }
-///     mapping: { a: A, b: B }           - oneOf: [A, B]
-///                                         discriminator: { ... }
+/// Base:                           Base:
+///   type: object                    allOf:
+///   properties: { kind: ... }         - type: object
+///   discriminator:                      properties: { kind: ... }
+///     propertyName: kind              - discriminator: { ... }
+///     mapping: { a: A, b: B }           oneOf: [A, B]
 /// ```
 ///
 /// The `discriminator` moves into the `oneOf` member, next to the schemas it selects

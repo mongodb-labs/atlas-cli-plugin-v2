@@ -12,10 +12,10 @@ const KEYWORDS: [&str; 2] = ["maxProperties", "minProperties"];
 /// The spec generator copies the limits of a string map onto its value type:
 ///
 /// ```yaml
-/// type: object
-/// maxProperties: 10
-/// additionalProperties:
-///   type: string
+/// type: object                        type: object
+/// maxProperties: 10                   maxProperties: 10
+/// additionalProperties:               additionalProperties:
+///   type: string                        type: string
 ///   maxProperties: 10   # the copy
 /// ```
 ///

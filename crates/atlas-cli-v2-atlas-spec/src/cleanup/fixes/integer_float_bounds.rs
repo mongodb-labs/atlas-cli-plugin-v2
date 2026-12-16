@@ -16,6 +16,11 @@ const I64_RANGE: Range<f64> = -9_223_372_036_854_775_808.0..9_223_372_036_854_77
 /// integer schema as `i64` and falls back to `SchemaKind::Any` for a float. The
 /// value is the same number, so nothing changes in meaning.
 ///
+/// ```yaml
+/// type: integer           type: integer
+/// minimum: 1.1991456e+09  minimum: 1199145600
+/// ```
+///
 /// Bounds with a fractional part, bounds outside the `i64` range and bounds of
 /// other types, such as `number`, are left alone.
 pub struct IntegerFloatBounds;

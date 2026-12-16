@@ -10,6 +10,12 @@ use crate::cleanup::{Fix, pointer::pointers};
 /// nothing. `openapiv3` has no `pattern` on integer schemas and falls back to
 /// `SchemaKind::Any`.
 ///
+/// ```yaml
+/// type: integer      type: integer
+/// format: int64      format: int64
+/// pattern: "..."
+/// ```
+///
 /// Only acts when `type: integer`, `pattern` and an optional `format` are the only
 /// content of the schema, so nothing else is dropped.
 pub struct IntegerPattern;

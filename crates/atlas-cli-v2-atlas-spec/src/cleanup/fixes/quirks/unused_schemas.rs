@@ -23,6 +23,14 @@ const SCHEMA_REF_PREFIX: &str = "#/components/schemas/";
 /// therefore not in the published spec, so a client cannot select it. The Alibaba
 /// Cloud schemas are an example.
 ///
+/// ```yaml
+/// components:                   components:
+///   schemas:                      schemas:
+///     Base: { ... }                 Base: { ... }
+///     Listed: { ... }               Listed: { ... }
+///     Implicit: { ... }
+/// ```
+///
 /// Like the filter, it does nothing when the spec has no `paths`.
 pub struct RemoveUnusedSchemas;
 

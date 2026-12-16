@@ -17,6 +17,19 @@ const COMPONENT_REF_PREFIX: &str = "#/components/parameters/";
 /// The Atlas Go SDK removes the same two parameters:
 /// <https://github.com/mongodb/atlas-sdk-go/blob/c31d12a5df1cd364d910fe241802b9fa8549c9cf/tools/transformer/src/atlasTransformations.js#L90-L93>
 ///
+/// ```yaml
+/// parameters:                     parameters:
+///   - $ref: '#/.../groupId'         - $ref: '#/.../groupId'
+///   - $ref: '#/.../envelope'
+///   - $ref: '#/.../pretty'
+///
+/// components:                     components:
+///   parameters:                     parameters:
+///     envelope: { ... }               groupId: { ... }
+///     pretty: { ... }
+///     groupId: { ... }
+/// ```
+///
 /// It removes the `$ref`s to the two shared definitions in `components/parameters`, the
 /// operations that declare the same query parameter inline, and then the definitions.
 pub struct RemoveEnvelopeAndPrettyParameters;

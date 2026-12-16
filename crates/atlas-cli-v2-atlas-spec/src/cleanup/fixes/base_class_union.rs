@@ -13,20 +13,19 @@ pub(super) const SCHEMA_REF_PREFIX: &str = "#/components/schemas/";
 /// base into the subtypes removes the edge from the subtype to the base:
 ///
 /// ```yaml
-/// # before                                 # after
-/// Base:                                    Base:
-///   discriminator: { propertyName: kind }    discriminator: { propertyName: kind }
-///   allOf:                                   oneOf: [A, B]
+/// Base:                                     Base:
+///   discriminator: { propertyName: kind }     discriminator: { propertyName: kind }
+///   allOf:                                    oneOf: [A, B]
 ///     - type: object
 ///       properties: { kind: ... }
-///     - oneOf: [A]                         # B extended Base but was not listed
+///     - oneOf: [A]
 ///
-/// A:                                       A:
-///   allOf:                                   allOf:
-///     - $ref: Base                             - type: object
-///     - properties: { a: ... }                   properties: { kind: ... }
-///                                              - properties: { a: ... }
-/// B: (same shape as A)                     B: (same shape as A)
+/// A:                                        A:
+///   allOf:                                    allOf:
+///     - $ref: Base                              - type: object
+///     - properties: { a: ... }                    properties: { kind: ... }
+///                                               - properties: { a: ... }
+/// B: (same shape as A)                      B: (same shape as A)
 /// ```
 ///
 /// The subtypes of a base are all component schemas with a `$ref` to it as a member

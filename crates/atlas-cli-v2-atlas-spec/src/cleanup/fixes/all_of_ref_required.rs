@@ -14,7 +14,19 @@ use crate::cleanup::{Fix, pointer::pointers};
 /// - if the referenced schema already requires every name, the outer `required` is
 ///   redundant and is removed;
 /// - otherwise the outer `required` becomes a member of its own,
-///   `{type: object, required: [...]}`, which means the same thing.
+///   `{type: object, required: [...]}`, which means the same thing:
+///
+/// ```yaml
+/// type: object              type: object
+/// required: [b]             allOf: [B]        # the base requires every name
+/// allOf: [B]
+///
+/// type: object              type: object
+/// required: [a, b]          allOf:
+/// allOf: [B]                  - B
+///                             - type: object
+///                               required: [a, b]
+/// ```
 ///
 /// Only acts when `type: object`, the `allOf` and a non-empty `required` are the only
 /// content of the schema, and the `allOf` has exactly one member, a `$ref`. Run it

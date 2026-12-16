@@ -11,6 +11,11 @@ use crate::cleanup::{Fix, pointer::pointers};
 /// say what the value is, and for a `oneOf` of string enums `type: object` is even
 /// wrong.
 ///
+/// ```yaml
+/// type: object       oneOf: [A, B]
+/// oneOf: [A, B]
+/// ```
+///
 /// A schema with anything else next to the `oneOf`, such as `properties` or
 /// `required`, is left alone.
 pub struct OneOfRedundantType;

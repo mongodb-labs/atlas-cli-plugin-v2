@@ -12,7 +12,16 @@ use crate::cleanup::{Fix, pointer::pointers};
 /// object, with `required` on the outer schema. `openapiv3` cannot combine a
 /// `required` with an `allOf` and falls back to `SchemaKind::Any`. A member of an
 /// `allOf` can require properties that other members define, so moving the list
-/// into the inline member means the same thing.
+/// into the inline member means the same thing:
+///
+/// ```yaml
+/// type: object                  type: object
+/// required: [a, b]              allOf:
+/// allOf:                          - B
+///   - B                           - type: object
+///   - type: object                  required: [a, b]
+///     properties: { ... }           properties: { ... }
+/// ```
 ///
 /// Only acts when the schema has nothing else next to `type`, `allOf` and
 /// `required`, and the `allOf` has exactly one inline `type: object` member without a
