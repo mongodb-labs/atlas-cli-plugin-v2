@@ -1,5 +1,6 @@
 //! The cleanup steps. Each fix lives in its own file and is listed in [`all`].
 
+mod all_of_discriminator;
 mod all_of_one_of;
 mod all_of_outer_required;
 mod all_of_redundant_type;
@@ -16,6 +17,7 @@ mod string_object_keywords;
 
 use super::Fix;
 
+pub use all_of_discriminator::AllOfDiscriminator;
 pub use all_of_one_of::AllOfOneOf;
 pub use all_of_outer_required::AllOfOuterRequired;
 pub use all_of_redundant_type::AllOfRedundantType;
@@ -36,6 +38,8 @@ pub use string_object_keywords::StringObjectKeywords;
 /// the latter only removes `type` once `required` is gone.
 /// `BaseClassUnion` must run after `OneOfWithProperties` and `AllOfOneOf`, which
 /// put the `oneOf` and the fields of a base class into their own `allOf` members.
+/// `AllOfDiscriminator` must run after `BaseClassUnion`, which reads the `discriminator`
+/// from the outer schema.
 pub fn all() -> Vec<Box<dyn Fix>> {
     let fixes: Vec<Box<dyn Fix>> = vec![
         Box::new(AllOfOneOf),
@@ -48,6 +52,7 @@ pub fn all() -> Vec<Box<dyn Fix>> {
         Box::new(IntegerPattern),
         Box::new(StringObjectKeywords),
         Box::new(BaseClassUnion),
+        Box::new(AllOfDiscriminator),
     ];
     quirks::all().into_iter().chain(fixes).collect()
 }
@@ -99,7 +104,6 @@ mod tests {
         assert_eq!(
             spec,
             json!({"components": {"schemas": {"A": {
-                "discriminator": {"propertyName": "kind"},
                 "allOf": [
                     {"$ref": "#/x"},
                     {
@@ -107,7 +111,10 @@ mod tests {
                         "required": ["url"],
                         "properties": {"url": {"type": "string"}},
                     },
-                    {"oneOf": [{"$ref": "#/c"}, {"$ref": "#/d"}]},
+                    {
+                        "discriminator": {"propertyName": "kind"},
+                        "oneOf": [{"$ref": "#/c"}, {"$ref": "#/d"}],
+                    },
                 ],
             }}}})
         );

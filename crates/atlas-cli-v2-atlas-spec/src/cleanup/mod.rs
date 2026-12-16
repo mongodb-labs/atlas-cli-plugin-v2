@@ -101,6 +101,26 @@ mod tests {
         );
     }
 
+    #[test]
+    fn cleaned_spec_has_no_discriminator_without_union() {
+        let mut spec = load_spec();
+        apply_all(&mut spec);
+
+        let violations = discriminators_without_union(&spec);
+
+        let shown = if env::var_os(SHOW_ALL_ENV).is_some() {
+            violations.len()
+        } else {
+            1
+        };
+        assert!(
+            violations.is_empty(),
+            "{} schemas have a discriminator but no oneOf or anyOf next to it, showing {shown} (set {SHOW_ALL_ENV}=1 to show all):\n{}",
+            violations.len(),
+            violations[..shown].join("\n")
+        );
+    }
+
     fn load_spec() -> Value {
         fs::create_dir_all(CACHE_DIR).unwrap();
         let path = Cache::new(Box::new(UreqDownloader))
@@ -110,6 +130,25 @@ mod tests {
             )
             .unwrap();
         serde_saphyr::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    /// Returns one line per schema with a `discriminator` that has no `oneOf` or
+    /// `anyOf` next to it. A discriminator selects one of the schemas of a union, so
+    /// without one it has nothing to select from.
+    fn discriminators_without_union(spec: &Value) -> Vec<String> {
+        let query = JsonPath::parse("$..[?@.discriminator.propertyName]").unwrap();
+        query
+            .query_located(spec)
+            .iter()
+            .filter(|located| {
+                let node = located.node();
+                node.get("oneOf").is_none() && node.get("anyOf").is_none()
+            })
+            .map(|located| {
+                let json = serde_json::to_string_pretty(located.node()).unwrap();
+                format!("{}\n{json}\n", located.location())
+            })
+            .collect()
     }
 
     /// Returns one line per schema that `openapiv3` can only parse as `SchemaKind::Any`.
