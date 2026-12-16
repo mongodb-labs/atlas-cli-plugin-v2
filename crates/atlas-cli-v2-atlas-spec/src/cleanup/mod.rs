@@ -63,8 +63,7 @@ mod tests {
 
     #[test]
     fn cleaned_spec_has_no_any_schemas() {
-        let mut spec = load_spec();
-        apply_all(&mut spec);
+        let spec = load_spec();
 
         let violations = any_schemas(&spec);
 
@@ -83,8 +82,7 @@ mod tests {
 
     #[test]
     fn cleaned_spec_has_no_composition_cycles() {
-        let mut spec = load_spec();
-        apply_all(&mut spec);
+        let spec = load_spec();
 
         let cycles = composition_cycles(&spec);
 
@@ -103,8 +101,7 @@ mod tests {
 
     #[test]
     fn cleaned_spec_has_no_discriminator_without_union() {
-        let mut spec = load_spec();
-        apply_all(&mut spec);
+        let spec = load_spec();
 
         let violations = discriminators_without_union(&spec);
 
@@ -121,6 +118,7 @@ mod tests {
         );
     }
 
+    /// The cached spec, which has had [`apply_all`] applied.
     fn load_spec() -> Value {
         fs::create_dir_all(CACHE_DIR).unwrap();
         let path = Cache::new(Box::new(UreqDownloader))
