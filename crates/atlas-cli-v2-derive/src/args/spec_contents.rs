@@ -1,6 +1,7 @@
 use std::{env, fs, path::PathBuf};
 
-use atlas_cli_v2_atlas_spec::{cache::Cache, downloader::UreqDownloader, git_sha::GitSha};
+use atlas_cli_v2_atlas_spec_provider::{cache::Cache, downloader::UreqDownloader};
+use atlas_cli_v2_models::git_sha::GitSha;
 use darling::FromMeta;
 
 use crate::{error_chain::ResultExt, target_dir::target_dir};
@@ -48,7 +49,7 @@ fn load(cache: &Cache, directory: PathBuf, sha: GitSha) -> darling::Result<SpecC
 
 #[cfg(test)]
 mod tests {
-    use atlas_cli_v2_atlas_spec::downloader::MockDownloader;
+    use atlas_cli_v2_atlas_spec_provider::downloader::MockDownloader;
 
     use super::*;
 
