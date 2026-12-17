@@ -1,0 +1,27 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+paths:
+  /api/atlas/v2/groups/{groupId}/clusters/{hostName}/logs/{logName}.gz:
+    get:
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: Unique 24-hexadecimal digit string that identifies your project.
+          schema:
+            type: string
+        - name: hostName
+          in: path
+          required: true
+          description: Human-readable label that identifies the host.
+          schema:
+            type: string
+        - name: logName
+          in: path
+          required: true
+          description: Human-readable label that identifies the log.
+          schema:
+            type: string
+      responses: {}

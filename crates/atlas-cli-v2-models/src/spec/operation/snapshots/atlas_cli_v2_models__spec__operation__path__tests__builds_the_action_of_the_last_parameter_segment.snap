@@ -1,0 +1,41 @@
+---
+source: crates/atlas-cli-v2-models/src/spec/operation/path.rs
+expression: "parameterized_path(\"path_action_parameter\").unwrap()"
+---
+{
+  "parts": [
+    {
+      "Const": "api"
+    },
+    {
+      "Const": "atlas"
+    },
+    {
+      "Const": "v2"
+    },
+    {
+      "Const": "groups"
+    },
+    {
+      "Parameter": {
+        "description": "Unique 24-hexadecimal digit string that identifies your project.",
+        "name": "groupId",
+        "required": true
+      }
+    },
+    {
+      "Const": "chartsDashboards"
+    },
+    {
+      "Parameter": {
+        "description": "Unique 24-hexadecimal digit string that identifies the dashboard.",
+        "name": "dashboardId",
+        "required": true
+      }
+    }
+  ],
+  "suffix": {
+    "Action": "export"
+  },
+  "query_parameters": []
+}

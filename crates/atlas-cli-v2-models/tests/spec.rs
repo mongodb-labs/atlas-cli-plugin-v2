@@ -19,6 +19,11 @@ fn spec_without_operations_keeps_the_xgen_sha() {
 }
 
 #[test]
+fn converts_an_atlas_style_spec_with_operations() {
+    insta::assert_json_snapshot!(convert("three_operations").unwrap());
+}
+
+#[test]
 fn rejects_a_missing_xgen_sha() {
     assert!(matches!(
         convert("missing_xgen_sha"),

@@ -115,10 +115,12 @@ dependencies = [
 name = "atlas-cli-v2-atlas-spec-provider"
 version = "0.0.2"
 dependencies = [
+ "anyhow",
  "atlas-cli-v2-models",
  "mockall",
  "nutype",
  "openapiv3",
+ "openapiv3-resolve",
  "petgraph",
  "serde-saphyr",
  "serde_json",
