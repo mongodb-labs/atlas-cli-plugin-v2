@@ -1,6 +1,5 @@
 use atlas_cli_v2_models::spec::{Spec, SpecTryFromError};
 use openapiv3_resolve::{ResolvedOpenAPI, openapiv3::OpenAPI};
-use rstest::rstest;
 
 fn convert(fixture: &str) -> Result<Spec, SpecTryFromError> {
     let path = format!(
@@ -19,11 +18,34 @@ fn spec_without_operations_keeps_the_xgen_sha() {
     insta::assert_json_snapshot!(convert("no_operations").unwrap());
 }
 
-#[rstest]
-#[case::missing_xgen_sha("missing_xgen_sha")]
-#[case::xgen_sha_not_a_string("xgen_sha_not_a_string")]
-#[case::xgen_sha_invalid("xgen_sha_invalid")]
-#[case::unsupported_verb("unsupported_verb")]
-fn invalid_spec_is_rejected(#[case] fixture: &str) {
-    insta::assert_snapshot!(fixture, convert(fixture).unwrap_err());
+#[test]
+fn rejects_a_missing_xgen_sha() {
+    assert!(matches!(
+        convert("missing_xgen_sha"),
+        Err(SpecTryFromError::MissingXgenSha)
+    ));
+}
+
+#[test]
+fn rejects_an_xgen_sha_that_is_not_a_string() {
+    assert!(matches!(
+        convert("xgen_sha_not_a_string"),
+        Err(SpecTryFromError::XgenShaNotAString)
+    ));
+}
+
+#[test]
+fn rejects_an_invalid_xgen_sha() {
+    assert!(matches!(
+        convert("xgen_sha_invalid"),
+        Err(SpecTryFromError::InvalidXgenSha(_))
+    ));
+}
+
+#[test]
+fn rejects_an_unsupported_verb() {
+    assert!(matches!(
+        convert("unsupported_verb"),
+        Err(SpecTryFromError::UnsupportedVerb(_))
+    ));
 }

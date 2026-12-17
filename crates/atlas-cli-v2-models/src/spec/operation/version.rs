@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use openapiv3_resolve::ResolvedMediaType;
 use serde::{Deserialize, Serialize};
 
 use crate::datatypes::DataType;
@@ -17,3 +18,22 @@ pub struct OperationVersion {
     pub request_body: Option<DataType>,
     pub response_bodies: BTreeMap<MediaType, DataType>,
 }
+
+impl OperationVersion {
+    /// Builds one version of an operation from its request body media type
+    /// (`None` when the version has no versioned request body) and the media
+    /// types of its 2xx responses. Assumes every entry belongs to `version`,
+    /// that the request body has at most one media type, and that
+    /// `response_bodies` is never empty.
+    pub(super) fn try_new(
+        _version: Version,
+        _request_body: Option<&ResolvedMediaType>,
+        _response_bodies: BTreeMap<MediaType, &ResolvedMediaType>,
+    ) -> Result<Self, OperationVersionTryNewError> {
+        todo!("version conversion is built in a later step")
+    }
+}
+
+/// Why a resolved OpenAPI operation's version could not become an [`OperationVersion`].
+#[derive(Debug, thiserror::Error)]
+pub enum OperationVersionTryNewError {}

@@ -1,0 +1,16 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+paths:
+  /api/atlas/v2/ping:
+    get:
+      description: Ping
+      operationId: getPing
+      parameters:
+        - name: sessionId
+          in: cookie
+          required: true
+          schema:
+            type: string
+      responses: {}
