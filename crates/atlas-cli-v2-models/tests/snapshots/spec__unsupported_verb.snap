@@ -1,0 +1,5 @@
+---
+source: crates/atlas-cli-v2-models/tests/spec.rs
+expression: convert(fixture).unwrap_err()
+---
+unknown http verb: "options"
