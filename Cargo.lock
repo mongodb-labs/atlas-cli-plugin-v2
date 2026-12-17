@@ -168,7 +168,9 @@ dependencies = [
  "anyhow",
  "atlas-cli-v2-derive",
  "atlas-cli-v2-models",
+ "atlas-cli-v2-templates",
  "clap",
+ "serde_json",
 ]
 
 [[package]]
