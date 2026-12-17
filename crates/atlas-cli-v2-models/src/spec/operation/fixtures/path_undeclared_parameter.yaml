@@ -1,0 +1,14 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+paths:
+  /api/atlas/v2/groups/{groupId}:
+    get:
+      parameters:
+        - name: envelope
+          in: query
+          description: Flag that indicates whether Application wraps the response in an `envelope` JSON object.
+          schema:
+            type: boolean
+      responses: {}

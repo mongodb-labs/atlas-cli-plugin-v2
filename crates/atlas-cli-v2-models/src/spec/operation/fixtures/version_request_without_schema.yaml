@@ -1,0 +1,19 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+paths:
+  /api/atlas/v2/ping:
+    post:
+      description: Ping
+      operationId: postPing
+      requestBody:
+        content:
+          application/vnd.atlas.2024-10-23+json: {}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.atlas.2024-10-23+json:
+              schema:
+                type: boolean

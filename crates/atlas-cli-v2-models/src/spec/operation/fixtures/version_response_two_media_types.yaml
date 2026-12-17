@@ -1,0 +1,21 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+paths:
+  /api/atlas/v2/ping:
+    get:
+      description: Ping
+      operationId: getPing
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.atlas.2024-10-23+json:
+              schema:
+                type: integer
+            application/vnd.atlas.2024-10-23+csv:
+              schema:
+                type: array
+                items:
+                  type: integer

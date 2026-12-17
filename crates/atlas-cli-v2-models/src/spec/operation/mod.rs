@@ -7,6 +7,7 @@ use openapiv3_resolve::{
 use serde::{Deserialize, Serialize};
 
 use crate::http_verb::Verb;
+use crate::non_empty_string::{NonEmptyString, NonEmptyStringError};
 use crate::operation_id::{OperationId, OperationIdParseError};
 use crate::versioned_mediatype::{
     MediaType, Version, VersionedAcceptHeader, VersionedAcceptHeaderParseError,
@@ -23,7 +24,7 @@ use version::{OperationVersion, OperationVersionTryNewError};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Operation {
-    pub description: String,
+    pub description: NonEmptyString,
     pub operation_id: OperationId,
     pub http_verb: Verb,
     pub path: ParameterizedPath,
@@ -38,11 +39,13 @@ impl Operation {
         http_verb: Verb,
         operation: &ResolvedOperation,
     ) -> Result<Self, OperationTryNewError> {
-        let description = match operation.description.as_deref() {
-            None => return Err(OperationTryNewError::MissingDescription),
-            Some("") => return Err(OperationTryNewError::EmptyDescription),
-            Some(description) => description.to_owned(),
-        };
+        let description = NonEmptyString::try_new(
+            operation
+                .description
+                .as_deref()
+                .ok_or(OperationTryNewError::MissingDescription)?,
+        )
+        .map_err(OperationTryNewError::EmptyDescription)?;
 
         let operation_id = match operation.operation_id.as_deref() {
             None => return Err(OperationTryNewError::MissingOperationId),
@@ -204,7 +207,7 @@ pub enum OperationTryNewError {
     #[error("description is missing")]
     MissingDescription,
     #[error("description is empty")]
-    EmptyDescription,
+    EmptyDescription(#[source] NonEmptyStringError),
     #[error("operationId is missing")]
     MissingOperationId,
     #[error(transparent)]
@@ -265,7 +268,7 @@ mod tests {
     fn rejects_an_empty_description() {
         assert!(matches!(
             operation("operation_empty_description"),
-            Err(OperationTryNewError::EmptyDescription)
+            Err(OperationTryNewError::EmptyDescription(_))
         ));
     }
 
