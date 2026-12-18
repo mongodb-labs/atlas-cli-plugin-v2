@@ -35,8 +35,7 @@ fn parses_every_builtin_template() {
             .file_stem()
             .and_then(|stem| stem.to_str())
             .expect("template stem");
-        Template::parse(&source)
-            .unwrap_or_else(|error| panic!("invalid template {stem}: {error}"));
+        Template::parse(&source).unwrap_or_else(|error| panic!("invalid template {stem}: {error}"));
     }
 }
 
@@ -56,7 +55,7 @@ fn renders_rolling_index_defaults() {
         .render(&inputs)
         .expect("render rolling-index request");
 
-    assert_eq!(output["url_parameters"],serde_json::json!({}));
+    assert_eq!(output["url_parameters"], serde_json::json!({}));
     assert_eq!(output["query_parameters"], serde_json::json!({}));
     assert_eq!(
         output["request"],
