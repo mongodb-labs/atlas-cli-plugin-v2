@@ -1,0 +1,14 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+paths:
+  /api/atlas/v2/ping:
+    delete:
+      description: Ping
+      operationId: deletePing
+      responses:
+        "204":
+          description: No content
+          content:
+            application/vnd.atlas.2024-10-23+json: {}

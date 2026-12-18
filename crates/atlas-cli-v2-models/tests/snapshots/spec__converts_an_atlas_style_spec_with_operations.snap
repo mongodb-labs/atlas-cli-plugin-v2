@@ -1,0 +1,168 @@
+---
+source: crates/atlas-cli-v2-models/tests/spec.rs
+expression: "convert(\"three_operations\").unwrap()"
+---
+{
+  "operations": {
+    "getCluster": {
+      "description": "Get the cluster for the specified project.",
+      "operation_id": "getCluster",
+      "http_verb": "GET",
+      "path": {
+        "parts": [
+          {
+            "Const": "api"
+          },
+          {
+            "Const": "atlas"
+          },
+          {
+            "Const": "v2"
+          },
+          {
+            "Const": "groups"
+          },
+          {
+            "Parameter": {
+              "description": "Unique 24-hexadecimal digit string that identifies your project.",
+              "name": "groupId",
+              "required": true
+            }
+          },
+          {
+            "Const": "clusters"
+          },
+          {
+            "Parameter": {
+              "description": "Human-readable label that identifies the cluster.",
+              "name": "clusterName",
+              "required": true
+            }
+          }
+        ],
+        "query_parameters": [
+          {
+            "description": "Flag that indicates whether the response is wrapped in an `envelope` JSON object.",
+            "name": "envelope",
+            "required": false
+          }
+        ]
+      },
+      "headers": {
+        "parameters": {
+          "x-request-id": {
+            "description": "Unique request identifier.",
+            "name": "X-Request-Id",
+            "required": true
+          }
+        }
+      },
+      "versions": {
+        "preview": {
+          "version": "preview",
+          "response_bodies": {}
+        },
+        "2024-10-23": {
+          "version": "2024-10-23",
+          "response_bodies": {}
+        }
+      }
+    },
+    "listClusters": {
+      "description": "List the clusters for the specified project.",
+      "operation_id": "listClusters",
+      "http_verb": "GET",
+      "path": {
+        "parts": [
+          {
+            "Const": "api"
+          },
+          {
+            "Const": "atlas"
+          },
+          {
+            "Const": "v2"
+          },
+          {
+            "Const": "groups"
+          },
+          {
+            "Parameter": {
+              "description": "Unique 24-hexadecimal digit string that identifies your project.",
+              "name": "groupId",
+              "required": true
+            }
+          },
+          {
+            "Const": "clusters"
+          }
+        ],
+        "query_parameters": [
+          {
+            "description": "Number of items that the response returns per page.",
+            "name": "itemsPerPage",
+            "required": false
+          }
+        ]
+      },
+      "headers": {
+        "parameters": {}
+      },
+      "versions": {
+        "2024-10-23": {
+          "version": "2024-10-23",
+          "response_bodies": {}
+        }
+      }
+    },
+    "updateCluster": {
+      "description": "Update the cluster for the specified project.",
+      "operation_id": "updateCluster",
+      "http_verb": "PATCH",
+      "path": {
+        "parts": [
+          {
+            "Const": "api"
+          },
+          {
+            "Const": "atlas"
+          },
+          {
+            "Const": "v2"
+          },
+          {
+            "Const": "groups"
+          },
+          {
+            "Parameter": {
+              "description": "Unique 24-hexadecimal digit string that identifies your project.",
+              "name": "groupId",
+              "required": true
+            }
+          },
+          {
+            "Const": "clusters"
+          },
+          {
+            "Parameter": {
+              "description": "Human-readable label that identifies the cluster.",
+              "name": "clusterName",
+              "required": true
+            }
+          }
+        ],
+        "query_parameters": []
+      },
+      "headers": {
+        "parameters": {}
+      },
+      "versions": {
+        "2024-10-23": {
+          "version": "2024-10-23",
+          "response_bodies": {}
+        }
+      }
+    }
+  },
+  "xgen_sha": "0853913ffc1d859f1202cfb3052725355225dc4a"
+}

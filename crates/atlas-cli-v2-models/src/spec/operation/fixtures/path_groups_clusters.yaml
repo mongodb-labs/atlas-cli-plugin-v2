@@ -1,0 +1,32 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+paths:
+  /api/atlas/v2/groups/{groupId}/clusters/{clusterName}:
+    get:
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: Unique 24-hexadecimal digit string that identifies your project.
+          schema:
+            type: string
+        - name: clusterName
+          in: path
+          required: true
+          description: Human-readable label that identifies the cluster.
+          schema:
+            type: string
+        - name: envelope
+          in: query
+          description: Flag that indicates whether Application wraps the response in an `envelope` JSON object.
+          schema:
+            type: boolean
+        - name: cloudProvider
+          in: query
+          required: true
+          description: One of "aws", "azure" or "gcp".
+          schema:
+            type: string
+      responses: {}

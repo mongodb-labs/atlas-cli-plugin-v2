@@ -96,6 +96,7 @@ mod tests {
             "application/vnd.atlas.2024-10-23+json",
             "application/vnd.atlas.2025-09-22.upcoming+csv",
             "application/vnd.atlas.2024-08-05+json",
+            "application/vnd.atlas.2024-08-05+yaml",
         ] {
             let parsed: VersionedAcceptHeader = header.parse().unwrap();
             assert_eq!(parsed.to_string(), header);

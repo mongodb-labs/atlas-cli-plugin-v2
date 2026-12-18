@@ -1,0 +1,27 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+paths:
+  /api/atlas/v2/ping:
+    get:
+      description: Ping
+      operationId: getPing
+      parameters:
+        - name: envelope
+          in: query
+          description: Wrap the response in an envelope.
+          schema:
+            type: boolean
+        - name: sessionId
+          in: cookie
+          description: Session cookie.
+          schema:
+            type: string
+        - name: X-Request-Id
+          in: header
+          required: true
+          description: Unique request identifier.
+          schema:
+            type: string
+      responses: {}

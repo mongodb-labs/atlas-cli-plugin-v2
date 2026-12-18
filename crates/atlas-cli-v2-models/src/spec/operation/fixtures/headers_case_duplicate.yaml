@@ -1,0 +1,23 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+paths:
+  /api/atlas/v2/ping:
+    get:
+      description: Ping
+      operationId: getPing
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: true
+          description: Unique request identifier.
+          schema:
+            type: string
+        - name: x-request-id
+          in: header
+          required: false
+          description: A second parameter with the same name in another case.
+          schema:
+            type: string
+      responses: {}

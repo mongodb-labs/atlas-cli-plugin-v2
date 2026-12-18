@@ -4,8 +4,8 @@ THIRD PARTY LICENSES
 This file lists the licenses of the projects used in atlas-cli-v2-plugin.
 
 OVERVIEW OF LICENSES:
-- Apache License 2.0 (189 dependencies)
-- MIT License (42 dependencies)
+- Apache License 2.0 (193 dependencies)
+- MIT License (44 dependencies)
 - ISC License (4 dependencies)
 - BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License (3 dependencies)
 - BSD Zero Clause License (1 dependencies)
@@ -37,6 +37,7 @@ OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 -----------------------------------------------------------------------------
                         Apache License 2.0
         applies to: 
+        - encode_unicode 1.0.0 (https://github.com/tormol/encode_unicode)
         - encoding_rs 0.8.44 (https://github.com/hsivonen/encoding_rs)
         - fragile 2.1.0 (https://github.com/mitsuhiko/fragile)
         - multiversion_no_op 1.0.0 (https://github.com/hsivonen/multiversion_no_op)
@@ -465,6 +466,7 @@ OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 -----------------------------------------------------------------------------
                         Apache License 2.0
         applies to: 
+        - windows-link 0.101.0 (https://github.com/microsoft/windows-rs)
         - windows-link 0.2.1 (https://github.com/microsoft/windows-rs)
         - windows-sys 0.52.0 (https://github.com/microsoft/windows-rs)
         - windows-sys 0.61.2 (https://github.com/microsoft/windows-rs)
@@ -3039,6 +3041,7 @@ limitations under the License.
         - heck 0.5.0 (https://github.com/withoutboats/heck)
         - httparse 1.10.1 (https://github.com/seanmonstar/httparse)
         - indexmap 2.14.2 (https://github.com/indexmap-rs/indexmap)
+        - insta 1.49.0 (https://github.com/mitsuhiko/insta)
         - itertools 0.15.0 (https://github.com/rust-itertools/itertools)
         - jobserver 0.1.35 (https://github.com/rust-lang/jobserver-rs)
         - lalrpop-util 0.23.2 (https://github.com/lalrpop/lalrpop)
@@ -3064,6 +3067,7 @@ limitations under the License.
         - rustix 1.1.6 (https://github.com/bytecodealliance/rustix)
         - rustls 0.23.48 (https://github.com/rustls/rustls)
         - scopeguard 1.2.0 (https://github.com/bluss/scopeguard)
+        - similar 2.7.0 (https://github.com/mitsuhiko/similar)
         - smallvec 1.16.6 (https://github.com/smallvec/smallvec)
         - string_cache 0.11.0 (https://github.com/servo/string-cache)
         - strip-ansi-escapes 0.2.1 (https://github.com/luser/strip-ansi-escapes)
@@ -5077,6 +5081,35 @@ SOFTWARE.
 -----------------------------------------------------------------------------
                         MIT License
         applies to: 
+        - openapiv3-resolve 0.2.0 (https://github.com/jeroenvervaeke/openapiv3-resolve)
+-----------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 Jeroen Vervaeke
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+-----------------------------------------------------------------------------
+                        MIT License
+        applies to: 
         - nickel-lang-core 0.19.0 (https://github.com/tweag/nickel)
         - nickel-lang-parser 0.4.0 (https://github.com/tweag/nickel)
         - nickel-lang-vector 0.2.0 (https://github.com/tweag/nickel)
@@ -5387,6 +5420,36 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+
+-----------------------------------------------------------------------------
+                        MIT License
+        applies to: 
+        - console 0.16.8 (https://github.com/console-rs/console)
+-----------------------------------------------------------------------------
+
+The MIT License (MIT)
+
+Copyright (c) 2017 Armin Ronacher <armin.ronacher@active-4.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 
 
 -----------------------------------------------------------------------------

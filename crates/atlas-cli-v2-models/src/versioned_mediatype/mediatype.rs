@@ -24,6 +24,7 @@ pub enum MediaType {
     Json,
     Csv,
     Gzip,
+    Yaml,
 }
 
 impl fmt::Display for MediaType {
@@ -32,6 +33,7 @@ impl fmt::Display for MediaType {
             Self::Json => write!(f, "json"),
             Self::Csv => write!(f, "csv"),
             Self::Gzip => write!(f, "gzip"),
+            Self::Yaml => write!(f, "yaml"),
         }
     }
 }
@@ -58,6 +60,7 @@ impl FromStr for MediaType {
             "json" => Ok(Self::Json),
             "csv" => Ok(Self::Csv),
             "gzip" => Ok(Self::Gzip),
+            "yaml" => Ok(Self::Yaml),
             other => Err(MediaTypeParseError::Unsupported(other.to_owned())),
         }
     }
@@ -75,12 +78,18 @@ mod tests {
 
     #[test]
     fn display_and_parse_roundtrip() {
-        for mt in [MediaType::Json, MediaType::Csv, MediaType::Gzip] {
+        for mt in [
+            MediaType::Json,
+            MediaType::Csv,
+            MediaType::Gzip,
+            MediaType::Yaml,
+        ] {
             assert_eq!(mt.to_string().parse::<MediaType>().unwrap(), mt);
         }
         assert_eq!(MediaType::Json.to_string(), "json");
         assert_eq!(MediaType::Csv.to_string(), "csv");
         assert_eq!(MediaType::Gzip.to_string(), "gzip");
+        assert_eq!(MediaType::Yaml.to_string(), "yaml");
     }
 
     #[test]
