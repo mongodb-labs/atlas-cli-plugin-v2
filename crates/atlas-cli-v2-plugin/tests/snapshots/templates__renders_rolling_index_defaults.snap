@@ -1,0 +1,18 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "keys": [
+      {
+        "property_type": "1"
+      },
+      {
+        "room_type": "1"
+      }
+    ]
+  },
+  "url_parameters": {}
+}

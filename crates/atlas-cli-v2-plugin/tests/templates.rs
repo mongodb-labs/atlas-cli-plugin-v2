@@ -54,15 +54,5 @@ fn renders_rolling_index_defaults() {
         .render(&inputs)
         .expect("render rolling-index request");
 
-    assert_eq!(output["url_parameters"], serde_json::json!({}));
-    assert_eq!(output["query_parameters"], serde_json::json!({}));
-    assert_eq!(
-        output["request"],
-        serde_json::json!({
-            "keys": [
-                { "property_type": "1" },
-                { "room_type": "1" },
-            ],
-        })
-    );
+    insta::assert_json_snapshot!(output);
 }
