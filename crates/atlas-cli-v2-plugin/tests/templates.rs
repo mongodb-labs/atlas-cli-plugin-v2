@@ -56,3 +56,23 @@ fn renders_rolling_index_defaults() {
 
     insta::assert_json_snapshot!(output);
 }
+
+#[test]
+fn rejects_keys_in_the_wrong_format() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupClusterIndexRollingIndex_keys.ncl"
+    ))
+    .expect("parse the rolling-index template");
+    for bad in ["nocolon", "a:1:2", ":1", "a:"] {
+        let inputs = template
+            .parse_inputs(&[format!("key={bad}")])
+            .expect("parse rolling-index inputs");
+        let error = template
+            .render(&inputs)
+            .expect_err(&format!("key `{bad}` should not render"));
+        assert!(
+            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+            "key `{bad}`: {error:?}"
+        );
+    }
+}

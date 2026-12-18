@@ -10,7 +10,13 @@
     keys = std.array.map
       (fun key =>
         let parts = std.string.split ":" key in
-        std.record.insert (std.array.first parts) (std.array.last parts) {}
+        if std.array.length parts != 2
+           || std.array.first parts == ""
+           || std.array.last parts == "" then
+          std.fail
+            "index key `%{key}` must be in `field:type` format, e.g. `property_type:1`"
+        else
+          std.record.insert (std.array.first parts) (std.array.last parts) {}
       )
       input.key,
   },
