@@ -4,7 +4,7 @@ THIRD PARTY LICENSES
 This file lists the licenses of the projects used in atlas-cli-v2-plugin.
 
 OVERVIEW OF LICENSES:
-- Apache License 2.0 (195 dependencies)
+- Apache License 2.0 (196 dependencies)
 - MIT License (45 dependencies)
 - BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License (4 dependencies)
 - ISC License (4 dependencies)
@@ -4585,7 +4585,7 @@ limitations under the License.
         - dashu-int 0.6.3 (https://github.com/cmpute/dashu)
         - dashu-ratio 0.6.2 (https://github.com/cmpute/dashu)
         - dunce 1.0.5 (https://gitlab.com/kornelski/dunce)
-        - granit-parser 2.2.0 (https://github.com/bourumir-wyngs/granit-parser)
+        - granit-parser 3.1.1 (https://github.com/bourumir-wyngs/granit-parser)
         - ident_case 1.0.1 (https://github.com/TedDriggs/ident_case)
         - indoc 2.0.9 (https://github.com/dtolnay/indoc)
         - inventory 0.3.26 (https://github.com/dtolnay/inventory)
@@ -4604,6 +4604,7 @@ limitations under the License.
         - saphyr-parser 0.0.6 (https://github.com/saphyr-rs/saphyr)
         - semver 1.0.28 (https://github.com/dtolnay/semver)
         - serde-saphyr 2.2.0 (https://github.com/bourumir-wyngs/serde-saphyr)
+        - serde-saphyr 3.1.0 (https://github.com/bourumir-wyngs/serde-saphyr)
         - serde 1.0.229 (https://github.com/serde-rs/serde)
         - serde_core 1.0.229 (https://github.com/serde-rs/serde)
         - serde_derive 1.0.229 (https://github.com/serde-rs/serde)
