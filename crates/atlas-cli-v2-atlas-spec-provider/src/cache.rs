@@ -3,12 +3,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use atlas_cli_v2_models::git_sha::GitSha;
 use serde_json::Value;
 
 use crate::{
     cleanup,
     downloader::{DownloadError, Downloader},
-    git_sha::GitSha,
 };
 
 pub struct Cache {

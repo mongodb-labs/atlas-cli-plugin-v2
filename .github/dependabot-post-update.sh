@@ -6,10 +6,12 @@ set -Eeou pipefail
 
 # Pinned to the version CI uses to verify the notice, so the regenerated file
 # matches the checked-in copy. Bump both together.
-CARGO_ABOUT_VERSION="0.8.4"
+CARGO_ABOUT_VERSION="0.9.3"
 
 if ! command -v cargo-about >/dev/null 2>&1; then
-  cargo install --locked --version "${CARGO_ABOUT_VERSION}" cargo-about
+  # cargo-about 0.9.x gates its binary behind the `cli` feature; without it
+  # `cargo install` builds the crate but installs no binary.
+  cargo install --locked --version "${CARGO_ABOUT_VERSION}" --features cli cargo-about
 fi
 
 cargo about generate about.hbs > LICENSE-3RD-PARTY.txt

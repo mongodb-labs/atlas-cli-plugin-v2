@@ -1,0 +1,51 @@
+---
+source: crates/atlas-cli-v2-models/src/spec/operation/path.rs
+expression: "parameterized_path(\"path_extension_parameter\").unwrap()"
+---
+{
+  "parts": [
+    {
+      "Const": "api"
+    },
+    {
+      "Const": "atlas"
+    },
+    {
+      "Const": "v2"
+    },
+    {
+      "Const": "groups"
+    },
+    {
+      "Parameter": {
+        "description": "Unique 24-hexadecimal digit string that identifies your project.",
+        "name": "groupId",
+        "required": true
+      }
+    },
+    {
+      "Const": "clusters"
+    },
+    {
+      "Parameter": {
+        "description": "Human-readable label that identifies the host.",
+        "name": "hostName",
+        "required": true
+      }
+    },
+    {
+      "Const": "logs"
+    },
+    {
+      "Parameter": {
+        "description": "Human-readable label that identifies the log.",
+        "name": "logName",
+        "required": true
+      }
+    }
+  ],
+  "suffix": {
+    "Extension": "gz"
+  },
+  "query_parameters": []
+}

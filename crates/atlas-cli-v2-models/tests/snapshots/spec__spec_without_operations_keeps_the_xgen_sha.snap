@@ -1,0 +1,8 @@
+---
+source: crates/atlas-cli-v2-models/tests/spec.rs
+expression: "convert(\"no_operations\").unwrap()"
+---
+{
+  "operations": {},
+  "xgen_sha": "0853913ffc1d859f1202cfb3052725355225dc4a"
+}

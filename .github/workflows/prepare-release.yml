@@ -13,7 +13,7 @@ run-name: "Prepare release: ${{ inputs.version }}"
 
 # Keep in sync with the CI workflow.
 env:
-  CARGO_ABOUT_VERSION: 0.8.4
+  CARGO_ABOUT_VERSION: 0.9.3
 
 permissions:
   contents: read
@@ -50,7 +50,7 @@ jobs:
           toolchain: stable
           targets: x86_64-unknown-linux-gnu
       - name: Install cargo-binstall
-        uses: cargo-bins/cargo-binstall@v1.29.0
+        uses: cargo-bins/cargo-binstall@v1.30.0
       - name: Install cargo-edit to update Cargo.toml version
         run: cargo binstall --no-confirm --locked cargo-edit
       - name: Install cargo tools for license verification
