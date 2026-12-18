@@ -8,13 +8,17 @@ fn template() -> Template {
 }
 
 fn render(raw_inputs: &[&str]) -> Value {
+    render_with_command_input(raw_inputs, &Value::Null)
+}
+
+fn render_with_command_input(raw_inputs: &[&str], command_input: &Value) -> Value {
     let template = template();
     let raw_inputs = raw_inputs
         .iter()
         .map(|input| (*input).to_owned())
         .collect::<Vec<_>>();
     let inputs = template.parse_inputs(&raw_inputs).unwrap();
-    template.render(&inputs).unwrap()
+    template.render(&inputs, command_input).unwrap()
 }
 
 #[test]
@@ -32,35 +36,47 @@ fn key_value_inputs_render_exact_output() {
             "tier=M5".to_owned(),
         ])
         .unwrap();
-    let output = template.render(&inputs).unwrap();
+    let output = template.render(&inputs, &Value::Null).unwrap();
 
-    assert_eq!(
-        output["url_parameters"],
-        json!({"groupId": "my-special-group"})
-    );
-    assert_eq!(output["query_parameters"], json!({"limit": 42.0}));
-    assert_eq!(
-        output["request"],
-        json!({
-            "example": "example-override",
-            "count": 3.0,
-            "tags": ["a", "b"],
-            "tier": "M5",
-            "backupEnabled": true,
-            "pitEnabled": true,
-        })
-    );
+    insta::assert_json_snapshot!(output);
 }
 
 #[test]
 fn typed_input_applies_defaults_and_optional_fields() {
     let output = render(&["example=example", "groupId=my-special-group"]);
-    assert!(output["query_parameters"].as_object().unwrap().is_empty());
-    assert_eq!(output["request"]["example"], "example");
-    assert_eq!(output["request"]["count"], 1.0);
-    assert_eq!(output["request"]["tags"], json!([]));
-    assert_eq!(output["request"]["tier"], "M2");
-    assert!(output["request"].get("backupEnabled").is_none());
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn command_input_json_merges_into_the_request() {
+    let output = render_with_command_input(
+        &["example=example", "groupId=my-special-group"],
+        &json!({ "priority": "high", "options": { "sparse": true } }),
+    );
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn command_input_forms_the_request_base_with_typed_inputs_on_top() {
+    let output = render_with_command_input(
+        &["example=example", "groupId=my-special-group"],
+        &json!({ "db": "sample_airbnb", "collection": "listings" }),
+    );
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn rejects_string_field_collisions_between_command_input_and_typed_inputs() {
+    let template = template();
+    let inputs = template.parse_inputs(&["groupId=g".to_owned()]).unwrap();
+    let error = template
+        .render(&inputs, &json!({ "example": "from-file" }))
+        .unwrap_err();
+    // both sides define `example` as a plain string, which Nickel cannot merge
+    assert!(matches!(
+        error,
+        atlas_cli_v2_templates::RenderError::Nickel { .. }
+    ));
 }
 
 #[test]

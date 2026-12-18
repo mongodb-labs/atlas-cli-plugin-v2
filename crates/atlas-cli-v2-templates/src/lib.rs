@@ -30,19 +30,32 @@
 //!
 //! [`Template::parse`] validates a Nickel source at runtime,
 //! [`Template::parse_inputs`] converts raw `key=value` strings into typed inputs, and
-//! [`Template::render`] evaluates the template with those inputs.
+//! [`Template::render`] evaluates the template with those inputs plus the optional
+//! JSON collected from the command's flags and file.
 //!
 //! # Template contract
 //!
 //! Each template declares `operation_id`, `api_version`, and `input` as
 //! `not_exported`, then exports `url_parameters`, `query_parameters`, and
 //! `request`. Input fields use Nickel annotations plus `doc`, `default`, and
-//! `optional` metadata.
+//! `optional` metadata. A template that wants the command's flags and file
+//! content imports it as a virtual file:
+//!
+//! ```nickel
+//! let command_input = import "nickelfs://command_input.json" in
+//! { ... }
+//! ```
+//!
+//! [`Template::render`] registers that file with the collected JSON.
 //!
 //! # Runtime API
 //!
 //! Raw inputs are matched to the fields returned by [`Template::input`] by name.
-//! Repeated keys supply multiple values to `Array String` fields in occurrence order:
+//! Repeated keys supply multiple values to `Array String` fields in occurrence order.
+//! The JSON collected from the command's flags and file is passed to
+//! [`Template::render`] separately and registered as the
+//! `nickelfs://command_input.json` virtual file; [`serde_json::Value::Null`]
+//! means it was not provided and is registered as an empty record:
 //!
 //! ```rust
 //! use atlas_cli_v2_templates::Template;
@@ -65,7 +78,7 @@
 //!     "example=example".to_owned(),
 //!     "groupId=group".to_owned(),
 //! ])?;
-//! let output = template.render(&inputs)?;
+//! let output = template.render(&inputs, &serde_json::Value::Null)?;
 //! assert_eq!(output["url_parameters"]["groupId"], "group");
 //! assert_eq!(output["request"]["example"], "example");
 //! # Ok::<(), Box<dyn std::error::Error>>(())

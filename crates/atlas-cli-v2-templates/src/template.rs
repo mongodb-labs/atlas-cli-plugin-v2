@@ -1,6 +1,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use nickel_lang_core::{
+    cache::InputFormat,
     eval::{cache::CacheImpl, value::Container},
     program::ProgramBuilder,
 };
@@ -18,6 +19,7 @@ pub struct Template {
     operation_id: String,
     api_version: String,
     input: Vec<InputField>,
+    uses_command_input: bool,
     source: String,
 }
 
@@ -38,10 +40,27 @@ impl Template {
         &self.input
     }
 
+    /// Whether the template imports `nickelfs://command_input.json` and so
+    /// consumes the JSON collected from the command's flags and file.
+    ///
+    /// Determined by a literal scan of the source: importing requires the exact
+    /// URL, so this never misses an import; a comment mentioning the URL also
+    /// counts, which only means command input is offered when it may be unused.
+    pub fn uses_command_input(&self) -> bool {
+        self.uses_command_input
+    }
+
     pub fn parse(source: &str) -> Result<Self, ParseError> {
         let source_name = "<unknown>";
         let mut program = ProgramBuilder::new()
             .add_source_string(source, source_name)
+            // Templates import the command input as a virtual JSON file; register
+            // an empty record so the import resolves outside of rendering.
+            .add_virtual_file(
+                "{}".to_owned(),
+                crate::runtime::COMMAND_INPUT_FILE,
+                InputFormat::Json,
+            )
             .build::<CacheImpl>()
             .map_err(ParseError::Build)?;
         let value = match program.eval_record_spine() {
@@ -153,6 +172,7 @@ impl Template {
             operation_id,
             api_version,
             input: inputs,
+            uses_command_input: source.contains(crate::runtime::COMMAND_INPUT_URL),
             source: source.to_owned(),
         })
     }
@@ -209,8 +229,18 @@ impl Template {
         Ok(TemplateInput { values })
     }
 
-    /// Renders the template with typed values returned by [`Template::parse_inputs`].
-    pub fn render(&self, input: &TemplateInput) -> Result<Value, RenderError> {
+    /// Renders the template with typed values returned by [`Template::parse_inputs`]
+    /// and the JSON collected from the command's flags and file.
+    ///
+    /// The JSON is registered as the `nickelfs://command_input.json` virtual file,
+    /// which templates import directly. Pass [`Value::Null`] when the command
+    /// received no flags or file content; it is registered as an empty record, so
+    /// templates can merge `command_input` without null guards.
+    pub fn render(
+        &self,
+        input: &TemplateInput,
+        command_input: &Value,
+    ) -> Result<Value, RenderError> {
         let enum_fields = self
             .input
             .iter()
@@ -222,6 +252,7 @@ impl Template {
             &self.source,
             &enum_fields,
             &input.values,
+            command_input,
         )
     }
 }
@@ -296,6 +327,16 @@ mod tests {
     fn allows_empty_input() {
         let template = Template::parse(MINIMAL).unwrap();
         assert!(template.input().is_empty());
+    }
+
+    #[test]
+    fn reports_whether_the_template_uses_command_input() {
+        // the example fixture imports the command input
+        let template = Template::parse(EXAMPLE).unwrap();
+        assert!(template.uses_command_input());
+        // the minimal fixture does not
+        let template = Template::parse(MINIMAL).unwrap();
+        assert!(!template.uses_command_input());
     }
 
     #[test]
@@ -562,8 +603,16 @@ mod tests {
     }
 
     fn render(template: &Template, inputs: &[(&str, &str)]) -> Result<Value, RenderError> {
+        render_with_command_input(template, inputs, &Value::Null)
+    }
+
+    fn render_with_command_input(
+        template: &Template,
+        inputs: &[(&str, &str)],
+        command_input: &Value,
+    ) -> Result<Value, RenderError> {
         let inputs = parse(template, inputs).unwrap();
-        template.render(&inputs)
+        template.render(&inputs, command_input)
     }
 
     #[test]
@@ -575,6 +624,62 @@ mod tests {
         assert_eq!(output["request"]["count"], 1.0);
         assert_eq!(output["request"]["tags"], serde_json::json!([]));
         assert_eq!(output["request"]["tier"], "M2");
+    }
+
+    #[test]
+    fn renders_command_input_json() {
+        let source = r#"
+let command_input = import "nickelfs://command_input.json" in
+{
+  operation_id | not_exported = "createCluster",
+  api_version | not_exported = "2023-02-01",
+  input | not_exported = {
+    example | String | doc "a parameter used as an example" | default = "sensible-default",
+  },
+  url_parameters = {},
+  query_parameters = {},
+  request = { example = input.example } & command_input,
+}
+"#;
+        let template = Template::parse(source).unwrap();
+        let command_input =
+            serde_json::json!({ "priority": "high", "options": { "sparse": true } });
+        let output = render_with_command_input(&template, &[], &command_input).unwrap();
+        assert_eq!(output["request"]["example"], "sensible-default");
+        assert_eq!(output["request"]["priority"], "high");
+        assert_eq!(output["request"]["options"]["sparse"], true);
+    }
+
+    #[test]
+    fn renders_command_input_placeholder_when_not_provided() {
+        let source = r#"
+let command_input = import "nickelfs://command_input.json" in
+{
+  operation_id | not_exported = "createCluster",
+  api_version | not_exported = "2023-02-01",
+  input | not_exported = {
+    example | String | doc "a parameter used as an example" | default = "sensible-default",
+  },
+  url_parameters = {},
+  query_parameters = {},
+  request = { example = input.example } & command_input,
+}
+"#;
+        let template = Template::parse(source).unwrap();
+        let output = render_with_command_input(&template, &[], &Value::Null).unwrap();
+        assert_eq!(
+            output["request"],
+            serde_json::json!({ "example": "sensible-default" })
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_nickelfs_imports() {
+        let source = MINIMAL.replace("{", r#"let leak = import "nickelfs://input.json" in {"#);
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Nickel { .. })
+        ));
     }
 
     #[test]
