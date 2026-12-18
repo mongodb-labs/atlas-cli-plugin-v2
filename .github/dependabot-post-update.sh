@@ -6,7 +6,7 @@ set -Eeou pipefail
 
 # Pinned to the version CI uses to verify the notice, so the regenerated file
 # matches the checked-in copy. Bump both together.
-CARGO_ABOUT_VERSION="0.8.4"
+CARGO_ABOUT_VERSION="0.9.3"
 
 if ! command -v cargo-about >/dev/null 2>&1; then
   cargo install --locked --version "${CARGO_ABOUT_VERSION}" cargo-about
