@@ -13,7 +13,7 @@ run-name: "Prepare release: ${{ inputs.version }}"
 
 # Keep in sync with the CI workflow.
 env:
-  CARGO_ABOUT_VERSION: 0.8.4
+  CARGO_ABOUT_VERSION: 0.9.3
 
 permissions:
   contents: read
