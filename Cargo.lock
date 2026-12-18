@@ -173,9 +173,10 @@ name = "atlas-cli-v2-plugin"
 version = "0.0.2"
 dependencies = [
  "anyhow",
- "atlas-cli-v2-derive",
- "atlas-cli-v2-models",
+ "atlas-cli-v2-templates",
  "clap",
+ "insta",
+ "serde_json",
 ]
 
 [[package]]
