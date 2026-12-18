@@ -1,0 +1,23 @@
+---
+source: crates/atlas-cli-v2-templates/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {
+    "limit": 42.0
+  },
+  "request": {
+    "backupEnabled": true,
+    "count": 3.0,
+    "example": "example-override",
+    "pitEnabled": true,
+    "tags": [
+      "a",
+      "b"
+    ],
+    "tier": "M5"
+  },
+  "url_parameters": {
+    "groupId": "my-special-group"
+  }
+}
