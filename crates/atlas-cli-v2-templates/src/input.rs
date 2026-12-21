@@ -2,7 +2,10 @@ use nickel_lang_core::{
     cache::InputFormat,
     eval::cache::CacheImpl,
     program::ProgramBuilder,
-    term::{MergePriority, record::Field},
+    term::{
+        MergePriority,
+        record::{Field, RecordData},
+    },
     typ::{EnumRows, EnumRowsF, Type, TypeF},
 };
 use serde_json::Value;
@@ -59,12 +62,15 @@ pub struct TemplateInput {
     pub(crate) values: serde_json::Map<String, Value>,
 }
 
-pub(crate) fn parse_input_field(
+/// Validates an input field's declaration: its name, doc, and type annotation.
+/// These are pure metadata checks, so they run before any default evaluation
+/// and their diagnostics win over Nickel evaluation errors. Returns the doc
+/// string and the input type.
+pub(crate) fn validate_input_declaration(
     source_name: &str,
-    source: &str,
     name: &str,
     field: &Field,
-) -> Result<InputField, ParseError> {
+) -> Result<(String, InputType), ParseError> {
     if name != name.trim() || name.is_empty() {
         return Err(ParseError::validation(
             source_name,
@@ -95,7 +101,29 @@ pub(crate) fn parse_input_field(
         )
     })?;
     let value_type = input_type(source_name, &annotation.typ)?;
-    let default = default_value(source_name, source, name, field)?;
+    Ok((description, value_type))
+}
+
+pub(crate) fn parse_input_field(
+    source_name: &str,
+    name: &str,
+    field: &Field,
+    defaults: &serde_json::Map<String, Value>,
+) -> Result<InputField, ParseError> {
+    let (description, value_type) = validate_input_declaration(source_name, name, field)?;
+    let default = if matches!(field.metadata.priority(), MergePriority::Bottom) {
+        if field.value.is_none() {
+            return Err(ParseError::validation(
+                source_name,
+                InputFieldValidationError::MissingDefaultValue(name.to_owned()),
+            ));
+        }
+        // `default_values` evaluated exactly the defaulted fields that reach
+        // this point, so the entry is present.
+        defaults.get(name).cloned()
+    } else {
+        None
+    };
     if let Some(default) = &default
         && !value_type.matches_json(default)
     {
@@ -122,9 +150,12 @@ pub(crate) fn parse_input_value(
     match &field.value_type {
         InputType::String => single_value(raw_values).map(|raw| Value::String(raw.to_owned())),
         InputType::Number => single_value(raw_values).and_then(|raw| {
-            raw.parse::<f64>()
-                .map(Value::from)
-                .map_err(InputValueError::Number)
+            let number = raw.parse::<f64>().map_err(InputValueError::Number)?;
+            if number.is_finite() {
+                Ok(Value::from(number))
+            } else {
+                Err(InputValueError::NotFinite)
+            }
         }),
         InputType::Integer => single_value(raw_values).and_then(|raw| {
             raw.parse::<i64>()
@@ -224,22 +255,45 @@ fn enum_values(rows: &EnumRows) -> Vec<String> {
     values
 }
 
-fn default_value(
+/// Names of the input fields whose defaults need evaluation. Names that fail
+/// identifier validation are skipped: [`parse_input_field`] rejects them with
+/// a precise diagnostic before their defaults matter.
+pub(crate) fn defaulted_field_names(record: &RecordData) -> Vec<&str> {
+    record
+        .fields
+        .iter()
+        .filter(|(name, field)| {
+            matches!(field.metadata.priority(), MergePriority::Bottom)
+                && field.value.is_some()
+                && is_valid_identifier(name.label())
+        })
+        .map(|(name, _)| name.label())
+        .collect()
+}
+
+/// Evaluates the defaults of the given input fields in one Nickel program,
+/// instead of a full program build per field.
+///
+/// Defaults are evaluated once, here, with the command input registered as an
+/// empty record: they must not depend on the command's flags or file content,
+/// which is only known at render time. The names are validated identifiers, so
+/// they interpolate safely into the probe.
+pub(crate) fn default_values(
     source_name: &str,
     source: &str,
-    name: &str,
-    field: &Field,
-) -> Result<Option<Value>, ParseError> {
-    if !matches!(field.metadata.priority(), MergePriority::Bottom) {
-        return Ok(None);
+    names: &[&str],
+) -> Result<serde_json::Map<String, Value>, ParseError> {
+    if names.is_empty() {
+        return Ok(serde_json::Map::new());
     }
-    if field.value.is_none() {
-        return Err(ParseError::validation(
-            source_name,
-            InputFieldValidationError::MissingDefaultValue(name.to_owned()),
-        ));
-    }
-    let probe = format!("(({source}).input).{name}");
+    // Full paths instead of a shared `let` binding: a binding could share its
+    // name with an input field, and record literals are recursive in Nickel.
+    let fields = names
+        .iter()
+        .map(|name| format!("{name} = (({source}).input).{name}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let probe = format!("{{ {fields} }}");
     let mut program = ProgramBuilder::new()
         .add_source_string(probe, source_name)
         // The probe re-evaluates the template source, whose imports of the
@@ -260,12 +314,14 @@ fn default_value(
             });
         }
     };
-    serde_json::to_value(value)
-        .map(Some)
-        .map_err(|error| ParseError::Json {
-            operation_id: source_name.to_owned(),
-            source: error,
-        })
+    let value = serde_json::to_value(value).map_err(|error| ParseError::Json {
+        operation_id: source_name.to_owned(),
+        source: error,
+    })?;
+    serde_json::from_value(value).map_err(|error| ParseError::Json {
+        operation_id: source_name.to_owned(),
+        source: error,
+    })
 }
 
 fn is_valid_identifier(value: &str) -> bool {

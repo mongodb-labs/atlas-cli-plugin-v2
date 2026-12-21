@@ -147,6 +147,10 @@ pub enum InputValueError {
     /// The value is not a valid number.
     #[error("not a number")]
     Number(#[source] std::num::ParseFloatError),
+    /// The value parses as a number but is NaN or infinity, which JSON cannot
+    /// carry; they would silently become `null` in the rendered request.
+    #[error("not a finite number")]
+    NotFinite,
     /// The value is not a valid integer.
     #[error("not an integer")]
     Integer(#[source] std::num::ParseIntError),

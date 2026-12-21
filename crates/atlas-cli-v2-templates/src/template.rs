@@ -11,7 +11,10 @@ use serde_json::Value;
 use crate::{
     InputError, InputField, NickelProgramError, ParseError, ParseValidationError, RenderError,
     TemplateInput,
-    input::{InputType, parse_input_field, parse_input_value},
+    input::{
+        InputType, default_values, defaulted_field_names, parse_input_field, parse_input_value,
+        validate_input_declaration,
+    },
 };
 
 /// A parsed Nickel request template.
@@ -127,13 +130,22 @@ impl Template {
             })?;
         let mut inputs = Vec::new();
         if let Container::Alloc(input_record) = input_value {
+            // Declaration checks are pure metadata inspections, so they all
+            // report before any default evaluation can preempt them.
+            for (field_name, field) in &input_record.fields {
+                validate_input_declaration(operation_name, field_name.label(), field)?;
+            }
+            // All defaults are evaluated together in one Nickel program;
+            // before, each defaulted field rebuilt the whole program.
+            let defaults =
+                default_values(operation_name, source, &defaulted_field_names(input_record))?;
             inputs.reserve(input_record.fields.len());
             for (field_name, field) in &input_record.fields {
                 inputs.push(parse_input_field(
                     operation_name,
-                    source,
                     field_name.label(),
                     field,
+                    &defaults,
                 )?);
             }
         }
@@ -780,6 +792,20 @@ let command_input = import "nickelfs://command_input.json" in
             parse(&template, &[("groupId", "group"), ("tier", "M42")]),
             Err(InputError::InvalidInput { .. })
         ));
+    }
+
+    #[test]
+    fn rejects_non_finite_numbers() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        for bad in ["nan", "NaN", "inf", "-inf", "infinity"] {
+            assert!(
+                matches!(
+                    parse(&template, &[("groupId", "g"), ("limit", bad)]),
+                    Err(InputError::InvalidInput { .. })
+                ),
+                "limit={bad} should not parse"
+            );
+        }
     }
 
     #[test]

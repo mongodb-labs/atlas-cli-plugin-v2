@@ -38,7 +38,9 @@
 //! Each template declares `operation_id`, `api_version`, and `input` as
 //! `not_exported`, then exports `url_parameters`, `query_parameters`, and
 //! `request`. Input fields use Nickel annotations plus `doc`, `default`, and
-//! `optional` metadata. A template that wants the command's flags and file
+//! `optional` metadata; defaults are evaluated once, at parse time, with the
+//! command input as an empty record, so they must not depend on the command's
+//! flags or file content. A template that wants the command's flags and file
 //! content imports it as a virtual file:
 //!
 //! ```nickel
