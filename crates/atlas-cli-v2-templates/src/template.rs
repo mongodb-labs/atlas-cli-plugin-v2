@@ -12,8 +12,7 @@ use crate::{
     InputError, InputField, NickelProgramError, ParseError, ParseValidationError, RenderError,
     TemplateInput,
     input::{
-        InputType, default_values, defaulted_field_names, parse_input_field, parse_input_value,
-        validate_input_declaration,
+        InputType, default_values, parse_input_field, parse_input_value, validate_input_declaration,
     },
 };
 
@@ -130,15 +129,16 @@ impl Template {
             })?;
         let mut inputs = Vec::new();
         if let Container::Alloc(input_record) = input_value {
-            // Declaration checks are pure metadata inspections, so they all
-            // report before any default evaluation can preempt them.
+            // Declaration checks are pure metadata inspections, so they report
+            // before the defaults probe can preempt them. (Scalar defaults are
+            // already evaluated by the spine at this point, so an eval error in
+            // one of those surfaces before these checks.)
             for (field_name, field) in &input_record.fields {
                 validate_input_declaration(operation_name, field_name.label(), field)?;
             }
-            // All defaults are evaluated together in one Nickel program;
-            // before, each defaulted field rebuilt the whole program.
-            let defaults =
-                default_values(operation_name, source, &defaulted_field_names(input_record))?;
+            // Scalar defaults are already evaluated by the spine and read
+            // directly; only structured defaults pay the probe program.
+            let defaults = default_values(operation_name, source, input_record)?;
             inputs.reserve(input_record.fields.len());
             for (field_name, field) in &input_record.fields {
                 inputs.push(parse_input_field(
@@ -308,6 +308,7 @@ fn ident(name: &str) -> nickel_lang_core::identifier::LocIdent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::InputFieldValidationError;
 
     const VALID: &str = include_str!("../tests/fixtures/valid.ncl");
     const MINIMAL: &str = include_str!("../tests/fixtures/minimal.ncl");
@@ -496,12 +497,32 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_input_identifier() {
+    fn accepts_quoted_field_names() {
+        // Nickel validates field names; anything it parses, including quoted
+        // names, is accepted and usable as a template parameter.
         let source = with_input("\"foo-bar\" | String | doc \"foo\"");
-        assert!(matches!(
-            Template::parse(&source),
-            Err(ParseError::Validation { .. })
-        ));
+        let template = Template::parse(&source).unwrap();
+        assert_eq!(template.input()[0].name, "foo-bar");
+        let inputs = template.parse_inputs(&["foo-bar=bar"]).unwrap();
+        assert!(template.render(&inputs, &Value::Null).is_ok());
+    }
+
+    #[test]
+    fn probe_handles_field_names_that_need_escaping() {
+        // Structured defaults go through a probe that interpolates field names
+        // into Nickel source; a name with a quote, a backslash, or one that is
+        // a Nickel keyword must round-trip through that interpolation.
+        for name in ["\"a\\\"b\"", "\"if\"", "\"\\\"\""] {
+            let source = with_input(&format!(
+                "{name} | Array String | doc \"x\" | default = [\"a\"]"
+            ));
+            let template = Template::parse(&source).unwrap();
+            assert!(
+                template.input()[0].default.is_some(),
+                "default for {name} should be probed"
+            );
+            assert_eq!(template.input()[0].default, Some(serde_json::json!(["a"])));
+        }
     }
 
     #[test]
@@ -554,7 +575,12 @@ mod tests {
         let source = with_input("foo | String | doc \"foo\" | default = { a = 1 }");
         assert!(matches!(
             Template::parse(&source),
-            Err(ParseError::Nickel { .. })
+            Err(ParseError::Validation {
+                source: ParseValidationError::InputField(
+                    InputFieldValidationError::DefaultTypeMismatch(_)
+                ),
+                ..
+            })
         ));
     }
 

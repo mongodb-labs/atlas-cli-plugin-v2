@@ -10,7 +10,8 @@ use nickel_lang_core::{
     program::BuilderError,
 };
 
-/// A Nickel error returned while parsing template metadata.
+/// A Nickel error returned while parsing or rendering a template, formatted as
+/// a diagnostic pointing into the template source.
 #[derive(Debug)]
 pub struct NickelProgramError {
     error: NickelCoreError,
@@ -112,12 +113,9 @@ pub enum ParseValidationError {
 /// A violation of the metadata contract for one input field.
 #[derive(Debug, thiserror::Error)]
 pub enum InputFieldValidationError {
-    /// Input field names must be valid, trimmed Nickel identifiers.
+    /// Input field names must be non-empty and trimmed.
     #[error("input field names must be non-empty and trimmed")]
     InvalidName,
-    /// The field name is not a valid Nickel identifier.
-    #[error("input field `{0}` is not a valid Nickel identifier")]
-    InvalidIdentifier(String),
     /// The field needs documentation for CLI help output.
     #[error("input field `{0}` needs a doc string")]
     MissingDoc(String),
