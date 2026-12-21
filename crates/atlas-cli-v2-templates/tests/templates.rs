@@ -13,11 +13,7 @@ fn render(raw_inputs: &[&str]) -> Value {
 
 fn render_with_command_input(raw_inputs: &[&str], command_input: &Value) -> Value {
     let template = template();
-    let raw_inputs = raw_inputs
-        .iter()
-        .map(|input| (*input).to_owned())
-        .collect::<Vec<_>>();
-    let inputs = template.parse_inputs(&raw_inputs).unwrap();
+    let inputs = template.parse_inputs(raw_inputs).unwrap();
     template.render(&inputs, command_input).unwrap()
 }
 

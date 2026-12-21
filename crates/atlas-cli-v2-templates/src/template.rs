@@ -4,6 +4,7 @@ use nickel_lang_core::{
     cache::InputFormat,
     eval::{cache::CacheImpl, value::Container},
     program::ProgramBuilder,
+    term::record::RecordData,
 };
 use serde_json::Value;
 
@@ -46,6 +47,7 @@ impl Template {
     /// Determined by a literal scan of the source: importing requires the exact
     /// URL, so this never misses an import; a comment mentioning the URL also
     /// counts, which only means command input is offered when it may be unused.
+    #[must_use]
     pub fn uses_command_input(&self) -> bool {
         self.uses_command_input
     }
@@ -87,7 +89,7 @@ impl Template {
             source_name,
             "operation_id",
         )?;
-        let source_name = operation_id.as_str();
+        let operation_name = operation_id.as_str();
         if !operation_id
             .chars()
             .all(|character| character.is_ascii_alphanumeric())
@@ -97,21 +99,21 @@ impl Template {
                 .is_some_and(|character| character.is_ascii_alphabetic())
         {
             return Err(ParseError::validation(
-                source_name,
+                operation_name,
                 ParseValidationError::InvalidOperationId,
             ));
         }
         let api_version = required_string(
             record.fields.get(&ident("api_version")),
-            source_name,
+            operation_name,
             "api_version",
         )?;
         let input_field = record.fields.get(&ident("input")).ok_or_else(|| {
-            ParseError::validation(source_name, ParseValidationError::MissingField("input"))
+            ParseError::validation(operation_name, ParseValidationError::MissingField("input"))
         })?;
         if !input_field.metadata.not_exported() {
             return Err(ParseError::validation(
-                source_name,
+                operation_name,
                 ParseValidationError::NotExported("input"),
             ));
         }
@@ -121,14 +123,14 @@ impl Template {
             .as_ref()
             .and_then(|value| value.as_record())
             .ok_or_else(|| {
-                ParseError::validation(source_name, ParseValidationError::MustBeRecord("input"))
+                ParseError::validation(operation_name, ParseValidationError::MustBeRecord("input"))
             })?;
         let mut inputs = Vec::new();
         if let Container::Alloc(input_record) = input_value {
             inputs.reserve(input_record.fields.len());
             for (field_name, field) in &input_record.fields {
                 inputs.push(parse_input_field(
-                    source_name,
+                    operation_name,
                     source,
                     field_name.label(),
                     field,
@@ -140,33 +142,13 @@ impl Template {
         for input in &inputs {
             if !names.insert(&input.name) {
                 return Err(ParseError::validation(
-                    source_name,
+                    operation_name,
                     ParseValidationError::DuplicateInputField(input.name.clone()),
                 ));
             }
         }
 
-        for output in ["url_parameters", "query_parameters", "request"] {
-            let field = record.fields.get(&ident(output)).ok_or_else(|| {
-                ParseError::validation(source_name, ParseValidationError::MissingField(output))
-            })?;
-            if field.metadata.not_exported() {
-                return Err(ParseError::validation(
-                    source_name,
-                    ParseValidationError::MustBeExported(output),
-                ));
-            }
-            if field
-                .value
-                .as_ref()
-                .is_none_or(|value| value.as_record().is_none())
-            {
-                return Err(ParseError::validation(
-                    source_name,
-                    ParseValidationError::MustBeRecord(output),
-                ));
-            }
-        }
+        validate_outputs(record, operation_name)?;
 
         Ok(Self {
             operation_id,
@@ -183,19 +165,19 @@ impl Template {
     /// to an `Array String` field in occurrence order; scalar fields require exactly one
     /// value. Missing fields use their defaults, and optional fields without defaults are
     /// omitted. Unknown keys and scalar keys supplied multiple times are rejected.
-    pub fn parse_inputs(&self, inputs: &[String]) -> Result<TemplateInput, InputError> {
+    pub fn parse_inputs(&self, inputs: &[impl AsRef<str>]) -> Result<TemplateInput, InputError> {
         let mut raw_values: HashMap<&str, Vec<&str>> = HashMap::new();
-        for input in inputs {
+        for input in inputs.iter().map(AsRef::as_ref) {
             let Some((name, value)) = input.split_once('=') else {
                 return Err(InputError::InvalidPair {
                     operation_id: self.operation_id.clone(),
-                    input: input.clone(),
+                    input: input.to_owned(),
                 });
             };
             if name.is_empty() {
                 return Err(InputError::InvalidPair {
                     operation_id: self.operation_id.clone(),
-                    input: input.clone(),
+                    input: input.to_owned(),
                 });
             }
             if !self.input.iter().any(|field| field.name == name) {
@@ -255,6 +237,32 @@ impl Template {
             command_input,
         )
     }
+}
+
+/// Validates that every output field is present, exported, and a record.
+fn validate_outputs(record: &RecordData, source_name: &str) -> Result<(), ParseError> {
+    for output in ["url_parameters", "query_parameters", "request"] {
+        let field = record.fields.get(&ident(output)).ok_or_else(|| {
+            ParseError::validation(source_name, ParseValidationError::MissingField(output))
+        })?;
+        if field.metadata.not_exported() {
+            return Err(ParseError::validation(
+                source_name,
+                ParseValidationError::MustBeExported(output),
+            ));
+        }
+        if field
+            .value
+            .as_ref()
+            .is_none_or(|value| value.as_record().is_none())
+        {
+            return Err(ParseError::validation(
+                source_name,
+                ParseValidationError::MustBeRecord(output),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn required_string(
