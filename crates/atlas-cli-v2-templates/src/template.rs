@@ -408,7 +408,11 @@ mod tests {
 
     #[test]
     fn rejects_missing_operation_id_with_windows_line_endings() {
-        let source = replacing(MINIMAL, "\n", "\r\n");
+        // Normalize to LF before converting to CRLF: on Windows checkouts the
+        // fixture already has CRLF endings, and converting those again would
+        // produce `\r\r\n`, whose lines `without_line` cannot match. The
+        // normalization step is load-bearing, not redundant.
+        let source = MINIMAL.replace("\r\n", "\n").replace('\n', "\r\n");
         let source = without_line(
             &source,
             "  operation_id | not_exported = \"createCluster\",",
