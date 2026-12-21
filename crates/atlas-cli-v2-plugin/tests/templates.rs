@@ -34,7 +34,12 @@ fn parses_every_builtin_template() {
             .file_stem()
             .and_then(|stem| stem.to_str())
             .expect("template stem");
-        Template::parse(&source).unwrap_or_else(|error| panic!("invalid template {stem}: {error}"));
+        let template = Template::parse(&source)
+            .unwrap_or_else(|error| panic!("invalid template {stem}: {error}"));
+        assert!(
+            template.uses_command_input(),
+            "template {stem} must use command_input"
+        );
     }
 }
 
@@ -51,7 +56,34 @@ fn renders_rolling_index_defaults() {
         ])
         .expect("parse rolling-index inputs");
     let output = template
-        .render(&inputs)
+        .render(&inputs, &serde_json::Value::Null)
+        .expect("render rolling-index request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn renders_rolling_index_with_command_input() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupClusterIndexRollingIndex_keys.ncl"
+    ))
+    .expect("parse the rolling-index template");
+    let inputs = template
+        .parse_inputs(&["key=property_type:1".to_owned()])
+        .expect("parse rolling-index inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": {
+            "groupId": "32b6e34b3d91647abb20e7b8",
+            "clusterName": "Cluster0",
+        },
+        "request": {
+            "db": "sample_airbnb",
+            "collection": "listings",
+            "options": { "sparse": false },
+        },
+    });
+    let output = template
+        .render(&inputs, &command_input)
         .expect("render rolling-index request");
 
     insta::assert_json_snapshot!(output);
@@ -68,7 +100,7 @@ fn rejects_keys_in_the_wrong_format() {
             .parse_inputs(&[format!("key={bad}")])
             .expect("parse rolling-index inputs");
         let error = template
-            .render(&inputs)
+            .render(&inputs, &serde_json::Value::Null)
             .expect_err(&format!("key `{bad}` should not render"));
         assert!(
             matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
