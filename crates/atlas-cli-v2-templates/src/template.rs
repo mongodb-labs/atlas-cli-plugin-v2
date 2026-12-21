@@ -59,9 +59,10 @@ impl Template {
         let mut program = ProgramBuilder::new()
             .add_source_string(source, source_name)
             // Templates import the command input as a virtual JSON file; register
-            // an empty record so the import resolves outside of rendering.
+            // the empty canonical sections so the import resolves outside of
+            // rendering and section access stays guard-free.
             .add_virtual_file(
-                "{}".to_owned(),
+                crate::runtime::COMMAND_INPUT_PLACEHOLDER.to_owned(),
                 crate::runtime::COMMAND_INPUT_FILE,
                 InputFormat::Json,
             )
@@ -227,13 +228,15 @@ impl Template {
     /// and the JSON collected from the command's flags and file.
     ///
     /// The JSON is registered as the `nickelfs://command_input.json` virtual file,
-    /// which templates import directly. Pass [`Value::Null`] when the command
-    /// received no flags or file content; it is registered as an empty record, so
-    /// templates can merge `command_input` without null guards.
+    /// which templates import directly. Pass `None` when the command collected
+    /// nothing; it is registered as the empty canonical sections, so templates
+    /// can merge `command_input` without guards. A supplied value keeps its
+    /// content verbatim - including JSON null, which is data, not the absence
+    /// of it - gaining only its missing sections.
     pub fn render(
         &self,
         input: &TemplateInput,
-        command_input: &Value,
+        command_input: Option<&Value>,
     ) -> Result<Value, RenderError> {
         let enum_fields = self
             .input
@@ -504,7 +507,7 @@ mod tests {
         let template = Template::parse(&source).unwrap();
         assert_eq!(template.input()[0].name, "foo-bar");
         let inputs = template.parse_inputs(&["foo-bar=bar"]).unwrap();
-        assert!(template.render(&inputs, &Value::Null).is_ok());
+        assert!(template.render(&inputs, None).is_ok());
     }
 
     #[test]
@@ -649,13 +652,13 @@ mod tests {
     }
 
     fn render(template: &Template, inputs: &[(&str, &str)]) -> Result<Value, RenderError> {
-        render_with_command_input(template, inputs, &Value::Null)
+        render_with_command_input(template, inputs, None)
     }
 
     fn render_with_command_input(
         template: &Template,
         inputs: &[(&str, &str)],
-        command_input: &Value,
+        command_input: Option<&Value>,
     ) -> Result<Value, RenderError> {
         let inputs = parse(template, inputs).unwrap();
         template.render(&inputs, command_input)
@@ -684,13 +687,14 @@ let command_input = import "nickelfs://command_input.json" in
   },
   url_parameters = {},
   query_parameters = {},
-  request = { example = input.example } & command_input,
+  request = command_input.request & { example | default = input.example },
 }
 "#;
         let template = Template::parse(source).unwrap();
-        let command_input =
-            serde_json::json!({ "priority": "high", "options": { "sparse": true } });
-        let output = render_with_command_input(&template, &[], &command_input).unwrap();
+        let command_input = serde_json::json!({
+            "request": { "priority": "high", "options": { "sparse": true } }
+        });
+        let output = render_with_command_input(&template, &[], Some(&command_input)).unwrap();
         assert_eq!(output["request"]["example"], "sensible-default");
         assert_eq!(output["request"]["priority"], "high");
         assert_eq!(output["request"]["options"]["sparse"], true);
@@ -708,11 +712,11 @@ let command_input = import "nickelfs://command_input.json" in
   },
   url_parameters = {},
   query_parameters = {},
-  request = { example = input.example } & command_input,
+  request = command_input.request & { example | default = input.example },
 }
 "#;
         let template = Template::parse(source).unwrap();
-        let output = render_with_command_input(&template, &[], &Value::Null).unwrap();
+        let output = render_with_command_input(&template, &[], None).unwrap();
         assert_eq!(
             output["request"],
             serde_json::json!({ "example": "sensible-default" })

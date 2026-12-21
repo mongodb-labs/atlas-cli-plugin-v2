@@ -39,16 +39,37 @@
 //! `not_exported`, then exports `url_parameters`, `query_parameters`, and
 //! `request`. Input fields use Nickel annotations plus `doc`, `default`, and
 //! `optional` metadata; defaults are evaluated once, at parse time, with the
-//! command input as an empty record, so they must not depend on the command's
-//! flags or file content. A template that wants the command's flags and file
-//! content imports it as a virtual file:
+//! command input as empty sections, so they must not depend on the command's
+//! flags or file content.
+//!
+//! # Command input
+//!
+//! The command input is the JSON the command collects from its flags and file,
+//! with flags taking precedence over the file. It carries the canonical
+//! sections `url_parameters`, `query_parameters`, and `request`, which are
+//! always present; [`Template::render`] guarantees the shape. Templates
+//! import it as a virtual file:
 //!
 //! ```nickel
 //! let command_input = import "nickelfs://command_input.json" in
 //! { ... }
 //! ```
 //!
-//! [`Template::render`] registers that file with the collected JSON.
+//! The precedence order is: template values first, command input on top.
+//! Template-authored fields participate at `default` priority and the command
+//! input merges over them, so command input values win on overlap and
+//! template values fill the gaps:
+//!
+//! ```nickel
+//! let command_input = import "nickelfs://command_input.json" in
+//! {
+//!   url_parameters = command_input.url_parameters
+//!     & { groupId | default = input.groupId },
+//!   request = command_input.request
+//!     & { example | default = input.example },
+//!   ...
+//! }
+//! ```
 //!
 //! # Runtime API
 //!
@@ -56,8 +77,10 @@
 //! Repeated keys supply multiple values to `Array String` fields in occurrence order.
 //! The JSON collected from the command's flags and file is passed to
 //! [`Template::render`] separately and registered as the
-//! `nickelfs://command_input.json` virtual file; [`serde_json::Value::Null`]
-//! means it was not provided and is registered as an empty record:
+//! `nickelfs://command_input.json` virtual file; `None` means nothing was
+//! collected and is registered as the empty canonical sections, while a
+//! supplied value keeps its content verbatim - including JSON null, which is
+//! data, not the absence of it:
 //!
 //! ```rust
 //! use atlas_cli_v2_templates::Template;
@@ -80,7 +103,7 @@
 //!     "example=example".to_owned(),
 //!     "groupId=group".to_owned(),
 //! ])?;
-//! let output = template.render(&inputs, &serde_json::Value::Null)?;
+//! let output = template.render(&inputs, None)?;
 //! assert_eq!(output["url_parameters"]["groupId"], "group");
 //! assert_eq!(output["request"]["example"], "example");
 //! # Ok::<(), Box<dyn std::error::Error>>(())

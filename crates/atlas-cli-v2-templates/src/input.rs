@@ -309,9 +309,10 @@ pub(crate) fn default_values(
     let mut program = ProgramBuilder::new()
         .add_source_string(probe, source_name)
         // The probe re-evaluates the template source, whose imports of the
-        // command input virtual file must resolve; an empty record stands in.
+        // command input virtual file must resolve; the empty canonical
+        // sections stand in.
         .add_virtual_file(
-            "{}".to_owned(),
+            crate::runtime::COMMAND_INPUT_PLACEHOLDER.to_owned(),
             crate::runtime::COMMAND_INPUT_FILE,
             InputFormat::Json,
         )

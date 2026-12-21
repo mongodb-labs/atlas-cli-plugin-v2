@@ -15,6 +15,44 @@ pub(crate) const COMMAND_INPUT_FILE: &str = "command_input.json";
 /// Import URL templates use to opt into the command input.
 pub(crate) const COMMAND_INPUT_URL: &str = "nickelfs://command_input.json";
 
+/// Placeholder command input for programs that evaluate a template outside of
+/// rendering: the canonical sections, all empty, so template code can access
+/// them without guards.
+pub(crate) const COMMAND_INPUT_PLACEHOLDER: &str =
+    r#"{"url_parameters":{},"query_parameters":{},"request":{}}"#;
+
+/// The canonical command input sections.
+const SECTIONS: [&str; 3] = ["url_parameters", "query_parameters", "request"];
+
+/// Normalizes the command input to the contract templates rely on: the three
+/// canonical sections always present, so `command_input.request` and friends
+/// are accessible without guards.
+///
+/// This stands in for the CLI, which will build the command input by merging
+/// the file content with the flags (flags winning) and will guarantee the same
+/// shape. `None` means nothing was collected and becomes the empty sections.
+/// A supplied object gains its missing sections; anything else - including
+/// JSON null, which is data, not the absence of it - is passed through
+/// verbatim for the template to handle.
+fn normalize_command_input(command_input: Option<&Value>) -> Value {
+    let Some(command_input) = command_input else {
+        return serde_json::json!({
+            "url_parameters": {},
+            "query_parameters": {},
+            "request": {},
+        });
+    };
+    let mut normalized = command_input.clone();
+    if let Some(sections) = normalized.as_object_mut() {
+        for section in SECTIONS {
+            sections
+                .entry(section.to_owned())
+                .or_insert_with(|| Value::Object(Map::new()));
+        }
+    }
+    normalized
+}
+
 /// Renders a validated Nickel template source with JSON input values and the JSON
 /// collected from the command's flags and file.
 ///
@@ -22,14 +60,16 @@ pub(crate) const COMMAND_INPUT_URL: &str = "nickelfs://command_input.json";
 /// as separate in-memory virtual files. The wrapper program is fixed Nickel
 /// source, so no user data is interpolated into executable code.
 ///
-/// `Value::Null` is registered as an empty record so templates can merge
-/// `command_input` without null guards.
+/// `None` means the command collected nothing and is registered as the empty
+/// canonical sections, so templates can merge `command_input` without guards.
+/// A supplied value keeps its content verbatim, gaining only its missing
+/// sections.
 pub(crate) fn render_source(
     operation_id: &str,
     source: &str,
     enum_fields: &[&str],
     input: &Map<String, Value>,
-    command_input: &Value,
+    command_input: Option<&Value>,
 ) -> Result<Value, RenderError> {
     let input_json = serde_json::to_string(input).map_err(|error| RenderError::Json {
         operation_id: operation_id.to_owned(),
@@ -40,13 +80,9 @@ pub(crate) fn render_source(
             operation_id: operation_id.to_owned(),
             source: error,
         })?;
-    let command_input = if command_input.is_null() {
-        &Value::Object(Map::new())
-    } else {
-        command_input
-    };
+    let command_input = normalize_command_input(command_input);
     let command_input_json =
-        serde_json::to_string(command_input).map_err(|error| RenderError::Json {
+        serde_json::to_string(&command_input).map_err(|error| RenderError::Json {
             operation_id: operation_id.to_owned(),
             source: error,
         })?;
@@ -88,7 +124,7 @@ mod tests {
 
     #[test]
     fn malformed_nickel_is_an_evaluation_error() {
-        let error = render_source("badOperation", "{", &[], &Map::new(), &Value::Null).unwrap_err();
+        let error = render_source("badOperation", "{", &[], &Map::new(), None).unwrap_err();
         assert!(matches!(error, RenderError::Nickel { .. }));
     }
 
@@ -101,8 +137,7 @@ mod tests {
   request = {},
 }
 "#;
-        let error =
-            render_source("scalarOperation", source, &[], &Map::new(), &Value::Null).unwrap_err();
+        let error = render_source("scalarOperation", source, &[], &Map::new(), None).unwrap_err();
         assert!(
             matches!(error, RenderError::InvalidOutput { .. }),
             "{error:?}"

@@ -12,24 +12,25 @@ let command_input = import "nickelfs://command_input.json" in
     tags | Array String | doc "resource tags" | default = [],
     tier | [| 'M0, 'M2, 'M5 |] | doc "cluster tier" | default = 'M2,
   },
-  url_parameters = {
-    groupId = input.groupId,
-  },
+  url_parameters =
+    command_input.url_parameters
+    & { groupId | default = input.groupId },
   query_parameters =
-    {} & (if std.record.has_field "limit" input then { limit = input.limit } else {}),
+    command_input.query_parameters
+    & (if std.record.has_field "limit" input then { limit | default = input.limit } else {}),
   request =
-    command_input
+    command_input.request
     & {
-      example = input.example,
-      count = input.count,
-      tags = input.tags,
-      tier = std.string.from_enum input.tier,
+      example | default = input.example,
+      count | default = input.count,
+      tags | default = input.tags,
+      tier | default = std.string.from_enum input.tier,
     }
     & (
       if input.backup then
         {
-          backupEnabled = true,
-          pitEnabled = true,
+          backupEnabled | default = true,
+          pitEnabled | default = true,
         }
       else
         {}

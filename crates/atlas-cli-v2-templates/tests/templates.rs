@@ -8,10 +8,10 @@ fn template() -> Template {
 }
 
 fn render(raw_inputs: &[&str]) -> Value {
-    render_with_command_input(raw_inputs, &Value::Null)
+    render_with_command_input(raw_inputs, None)
 }
 
-fn render_with_command_input(raw_inputs: &[&str], command_input: &Value) -> Value {
+fn render_with_command_input(raw_inputs: &[&str], command_input: Option<&Value>) -> Value {
     let template = template();
     let inputs = template.parse_inputs(raw_inputs).unwrap();
     template.render(&inputs, command_input).unwrap()
@@ -32,7 +32,7 @@ fn key_value_inputs_render_exact_output() {
             "tier=M5".to_owned(),
         ])
         .unwrap();
-    let output = template.render(&inputs, &Value::Null).unwrap();
+    let output = template.render(&inputs, None).unwrap();
 
     insta::assert_json_snapshot!(output);
 }
@@ -44,35 +44,40 @@ fn typed_input_applies_defaults_and_optional_fields() {
 }
 
 #[test]
-fn command_input_json_merges_into_the_request() {
+fn command_input_json_reaches_the_request() {
     let output = render_with_command_input(
         &["example=example", "groupId=my-special-group"],
-        &json!({ "priority": "high", "options": { "sparse": true } }),
+        Some(&json!({ "request": { "priority": "high", "options": { "sparse": true } } })),
     );
     insta::assert_json_snapshot!(output);
 }
 
 #[test]
-fn command_input_forms_the_request_base_with_typed_inputs_on_top() {
+fn command_input_and_typed_inputs_compose_the_request() {
     let output = render_with_command_input(
         &["example=example", "groupId=my-special-group"],
-        &json!({ "db": "sample_airbnb", "collection": "listings" }),
+        Some(&json!({ "request": { "db": "sample_airbnb", "collection": "listings" } })),
     );
     insta::assert_json_snapshot!(output);
 }
 
 #[test]
-fn rejects_string_field_collisions_between_command_input_and_typed_inputs() {
-    let template = template();
-    let inputs = template.parse_inputs(&["groupId=g".to_owned()]).unwrap();
-    let error = template
-        .render(&inputs, &json!({ "example": "from-file" }))
-        .unwrap_err();
-    // both sides define `example` as a plain string, which Nickel cannot merge
-    assert!(matches!(
-        error,
-        atlas_cli_v2_templates::RenderError::Nickel { .. }
-    ));
+fn command_input_overrides_typed_inputs_and_defaults() {
+    // a flag-supplied typed value loses to the command input
+    let output = render_with_command_input(
+        &["example=flag-value", "groupId=g"],
+        Some(&json!({ "request": { "example": "from-command-input" } })),
+    );
+    assert_eq!(output["request"]["example"], "from-command-input");
+    // so does a typed default, with no flag supplied
+    let output = render_with_command_input(
+        &["groupId=g"],
+        Some(&json!({ "request": { "example": "from-command-input" } })),
+    );
+    assert_eq!(output["request"]["example"], "from-command-input");
+    // without command input, the typed value fills the gap
+    let output = render(&["example=flag-value", "groupId=g"]);
+    assert_eq!(output["request"]["example"], "flag-value");
 }
 
 #[test]

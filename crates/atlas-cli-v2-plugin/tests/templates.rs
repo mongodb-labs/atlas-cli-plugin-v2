@@ -56,7 +56,7 @@ fn renders_rolling_index_defaults() {
         ])
         .expect("parse rolling-index inputs");
     let output = template
-        .render(&inputs, &serde_json::Value::Null)
+        .render(&inputs, None)
         .expect("render rolling-index request");
 
     insta::assert_json_snapshot!(output);
@@ -83,7 +83,7 @@ fn renders_rolling_index_with_command_input() {
         },
     });
     let output = template
-        .render(&inputs, &command_input)
+        .render(&inputs, Some(&command_input))
         .expect("render rolling-index request");
 
     insta::assert_json_snapshot!(output);
@@ -100,7 +100,7 @@ fn rejects_keys_in_the_wrong_format() {
             .parse_inputs(&[format!("key={bad}")])
             .expect("parse rolling-index inputs");
         let error = template
-            .render(&inputs, &serde_json::Value::Null)
+            .render(&inputs, None)
             .expect_err(&format!("key `{bad}` should not render"));
         assert!(
             matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
