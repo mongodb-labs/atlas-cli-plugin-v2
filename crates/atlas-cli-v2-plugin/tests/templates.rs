@@ -90,6 +90,26 @@ fn renders_rolling_index_with_command_input() {
 }
 
 #[test]
+fn duplicate_keys_render_one_entry_each() {
+    // Intentional: repeated keys for the same field each become their own
+    // entry, in flag order.
+    let template = Template::parse(include_str!(
+        "../templates/createGroupClusterIndexRollingIndex_keys.ncl"
+    ))
+    .expect("parse the rolling-index template");
+    let inputs = template
+        .parse_inputs(&["key=a:1".to_owned(), "key=a:2".to_owned()])
+        .expect("parse rolling-index inputs");
+    let output = template
+        .render(&inputs, None)
+        .expect("render rolling-index request");
+    assert_eq!(
+        output["request"]["keys"],
+        serde_json::json!([{ "a": "1" }, { "a": "2" }])
+    );
+}
+
+#[test]
 fn rejects_keys_in_the_wrong_format() {
     let template = Template::parse(include_str!(
         "../templates/createGroupClusterIndexRollingIndex_keys.ncl"

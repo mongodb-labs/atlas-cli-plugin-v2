@@ -1,11 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
-use nickel_lang_core::{
-    cache::InputFormat,
-    eval::{cache::CacheImpl, value::Container},
-    program::ProgramBuilder,
-    term::record::RecordData,
-};
+use nickel_lang_core::{eval::value::Container, term::record::RecordData};
 use serde_json::Value;
 
 use crate::{
@@ -56,18 +51,8 @@ impl Template {
 
     pub fn parse(source: &str) -> Result<Self, ParseError> {
         let source_name = "<unknown>";
-        let mut program = ProgramBuilder::new()
-            .add_source_string(source, source_name)
-            // Templates import the command input as a virtual JSON file; register
-            // the empty canonical sections so the import resolves outside of
-            // rendering and section access stays guard-free.
-            .add_virtual_file(
-                crate::runtime::COMMAND_INPUT_PLACEHOLDER.to_owned(),
-                crate::runtime::COMMAND_INPUT_FILE,
-                InputFormat::Json,
-            )
-            .build::<CacheImpl>()
-            .map_err(ParseError::Build)?;
+        let mut program =
+            crate::runtime::template_program(source, source_name).map_err(ParseError::Build)?;
         let value = match program.eval_record_spine() {
             Ok(value) => value,
             Err(error) => {
@@ -232,7 +217,8 @@ impl Template {
     /// nothing; it is registered as the empty canonical sections, so templates
     /// can merge `command_input` without guards. A supplied value keeps its
     /// content verbatim - including JSON null, which is data, not the absence
-    /// of it - gaining only its missing sections.
+    /// of it - gaining only its missing sections; any other non-object is
+    /// rejected.
     pub fn render(
         &self,
         input: &TemplateInput,
@@ -316,14 +302,23 @@ mod tests {
     const VALID: &str = include_str!("../tests/fixtures/valid.ncl");
     const MINIMAL: &str = include_str!("../tests/fixtures/minimal.ncl");
 
+    /// Replaces `from` with `to` in `source`, asserting the pattern exists so a
+    /// fixture edit cannot silently turn a mutation into a no-op.
+    fn replacing(source: &str, from: &str, to: &str) -> String {
+        assert!(source.contains(from), "fixture no longer contains `{from}`");
+        source.replace(from, to)
+    }
+
     fn with_input(field: &str) -> String {
-        MINIMAL.replace(
+        replacing(
+            MINIMAL,
             "  input | not_exported = {},",
             &format!("  input | not_exported = {{ {field} }},"),
         )
     }
 
     fn without_line(source: &str, line: &str) -> String {
+        assert!(source.contains(line), "fixture no longer contains `{line}`");
         source
             .lines()
             .filter(|current| *current != line)
@@ -384,7 +379,7 @@ mod tests {
 
     #[test]
     fn rejects_template_evaluation_failure() {
-        let source = MINIMAL.replace("\"createCluster\"", "1 + \"bad\"");
+        let source = replacing(MINIMAL, "\"createCluster\"", "1 + \"bad\"");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Nickel { .. })
@@ -413,7 +408,7 @@ mod tests {
 
     #[test]
     fn rejects_missing_operation_id_with_windows_line_endings() {
-        let source = MINIMAL.replace("\r\n", "\n").replace('\n', "\r\n");
+        let source = replacing(MINIMAL, "\n", "\r\n");
         let source = without_line(
             &source,
             "  operation_id | not_exported = \"createCluster\",",
@@ -426,7 +421,7 @@ mod tests {
 
     #[test]
     fn rejects_non_string_operation_id() {
-        let source = MINIMAL.replace("\"createCluster\"", "1");
+        let source = replacing(MINIMAL, "\"createCluster\"", "1");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -435,7 +430,7 @@ mod tests {
 
     #[test]
     fn rejects_unexported_operation_id() {
-        let source = MINIMAL.replace("operation_id | not_exported", "operation_id");
+        let source = replacing(MINIMAL, "operation_id | not_exported", "operation_id");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -444,7 +439,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_operation_id() {
-        let source = MINIMAL.replace("createCluster", "get_cluster");
+        let source = replacing(MINIMAL, "createCluster", "get_cluster");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -453,7 +448,7 @@ mod tests {
 
     #[test]
     fn rejects_unexported_api_version() {
-        let source = MINIMAL.replace("api_version | not_exported", "api_version");
+        let source = replacing(MINIMAL, "api_version | not_exported", "api_version");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -480,7 +475,7 @@ mod tests {
 
     #[test]
     fn rejects_unexported_input() {
-        let source = MINIMAL.replace("input | not_exported", "input");
+        let source = replacing(MINIMAL, "input | not_exported", "input");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -489,7 +484,8 @@ mod tests {
 
     #[test]
     fn rejects_non_record_input() {
-        let source = MINIMAL.replace(
+        let source = replacing(
+            MINIMAL,
             "  input | not_exported = {},",
             "  input | not_exported = 1,",
         );
@@ -557,7 +553,7 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_annotation() {
-        let source = VALID.replace("Array String", "Array Number");
+        let source = replacing(VALID, "Array String", "Array Number");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -622,7 +618,7 @@ mod tests {
 
     #[test]
     fn rejects_unexported_output() {
-        let source = MINIMAL.replace("  request = {},", "  request | not_exported = {},");
+        let source = replacing(MINIMAL, "  request = {},", "  request | not_exported = {},");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -631,7 +627,7 @@ mod tests {
 
     #[test]
     fn rejects_non_record_output() {
-        let source = MINIMAL.replace("  request = {},", "  request = 1,");
+        let source = replacing(MINIMAL, "  request = {},", "  request = 1,");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -725,7 +721,11 @@ let command_input = import "nickelfs://command_input.json" in
 
     #[test]
     fn rejects_unknown_nickelfs_imports() {
-        let source = MINIMAL.replace("{", r#"let leak = import "nickelfs://input.json" in {"#);
+        let source = replacing(
+            MINIMAL,
+            "{",
+            r#"let leak = import "nickelfs://input.json" in {"#,
+        );
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Nickel { .. })

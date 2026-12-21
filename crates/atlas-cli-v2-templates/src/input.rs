@@ -1,9 +1,6 @@
 use nickel_lang_core::{
-    cache::InputFormat,
-    eval::cache::CacheImpl,
     identifier::Ident,
     pretty::ident_quoted,
-    program::ProgramBuilder,
     term::{
         MergePriority,
         record::{Field, RecordData},
@@ -306,18 +303,8 @@ pub(crate) fn default_values(
         .collect::<Vec<_>>()
         .join(", ");
     let probe = format!("{{ {fields} }}");
-    let mut program = ProgramBuilder::new()
-        .add_source_string(probe, source_name)
-        // The probe re-evaluates the template source, whose imports of the
-        // command input virtual file must resolve; the empty canonical
-        // sections stand in.
-        .add_virtual_file(
-            crate::runtime::COMMAND_INPUT_PLACEHOLDER.to_owned(),
-            crate::runtime::COMMAND_INPUT_FILE,
-            InputFormat::Json,
-        )
-        .build::<CacheImpl>()
-        .map_err(ParseError::Build)?;
+    let mut program =
+        crate::runtime::template_program(&probe, source_name).map_err(ParseError::Build)?;
     let value = match program.eval_full_for_export() {
         Ok(value) => value,
         Err(error) => {

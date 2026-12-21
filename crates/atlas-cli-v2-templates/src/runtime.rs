@@ -1,4 +1,8 @@
-use nickel_lang_core::{cache::InputFormat, eval::cache::CacheImpl, program::ProgramBuilder};
+use nickel_lang_core::{
+    cache::InputFormat,
+    eval::cache::CacheImpl,
+    program::{Program, ProgramBuilder},
+};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -24,6 +28,24 @@ pub(crate) const COMMAND_INPUT_PLACEHOLDER: &str =
 /// The canonical command input sections.
 const SECTIONS: [&str; 3] = ["url_parameters", "query_parameters", "request"];
 
+/// Builds a Nickel program for a template source with the command input
+/// registered as the empty canonical sections, so the source's import of
+/// `nickelfs://command_input.json` resolves outside of rendering. Both
+/// `Template::parse` and the input-default probe evaluate through this.
+pub(crate) fn template_program(
+    source: &str,
+    source_name: &str,
+) -> Result<Program<CacheImpl>, nickel_lang_core::program::BuilderError> {
+    ProgramBuilder::new()
+        .add_source_string(source, source_name)
+        .add_virtual_file(
+            COMMAND_INPUT_PLACEHOLDER.to_owned(),
+            COMMAND_INPUT_FILE,
+            InputFormat::Json,
+        )
+        .build::<CacheImpl>()
+}
+
 /// Normalizes the command input to the contract templates rely on: the three
 /// canonical sections always present, so `command_input.request` and friends
 /// are accessible without guards.
@@ -31,17 +53,25 @@ const SECTIONS: [&str; 3] = ["url_parameters", "query_parameters", "request"];
 /// This stands in for the CLI, which will build the command input by merging
 /// the file content with the flags (flags winning) and will guarantee the same
 /// shape. `None` means nothing was collected and becomes the empty sections.
-/// A supplied object gains its missing sections; anything else - including
-/// JSON null, which is data, not the absence of it - is passed through
-/// verbatim for the template to handle.
-fn normalize_command_input(command_input: Option<&Value>) -> Value {
+/// A supplied object gains its missing sections; JSON null is data, not the
+/// absence of it, and is passed through verbatim for the template to handle.
+/// Any other value violates the section contract and is rejected here.
+fn normalize_command_input(
+    operation_id: &str,
+    command_input: Option<&Value>,
+) -> Result<Value, RenderError> {
     let Some(command_input) = command_input else {
-        return serde_json::json!({
+        return Ok(serde_json::json!({
             "url_parameters": {},
             "query_parameters": {},
             "request": {},
-        });
+        }));
     };
+    if !command_input.is_object() && !command_input.is_null() {
+        return Err(RenderError::InvalidCommandInput {
+            operation_id: operation_id.to_owned(),
+        });
+    }
     let mut normalized = command_input.clone();
     if let Some(sections) = normalized.as_object_mut() {
         for section in SECTIONS {
@@ -50,7 +80,7 @@ fn normalize_command_input(command_input: Option<&Value>) -> Value {
                 .or_insert_with(|| Value::Object(Map::new()));
         }
     }
-    normalized
+    Ok(normalized)
 }
 
 /// Renders a validated Nickel template source with JSON input values and the JSON
@@ -80,7 +110,7 @@ pub(crate) fn render_source(
             operation_id: operation_id.to_owned(),
             source: error,
         })?;
-    let command_input = normalize_command_input(command_input);
+    let command_input = normalize_command_input(operation_id, command_input)?;
     let command_input_json =
         serde_json::to_string(&command_input).map_err(|error| RenderError::Json {
             operation_id: operation_id.to_owned(),
@@ -140,6 +170,29 @@ mod tests {
         let error = render_source("scalarOperation", source, &[], &Map::new(), None).unwrap_err();
         assert!(
             matches!(error, RenderError::InvalidOutput { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn non_object_command_input_is_rejected_at_the_boundary() {
+        let source = r#"
+{
+  url_parameters = {},
+  query_parameters = {},
+  request = {},
+}
+"#;
+        let error = render_source(
+            "boundaryOperation",
+            source,
+            &[],
+            &Map::new(),
+            Some(&serde_json::json!([1, 2])),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(error, RenderError::InvalidCommandInput { .. }),
             "{error:?}"
         );
     }

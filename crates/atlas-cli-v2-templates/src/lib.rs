@@ -80,7 +80,7 @@
 //! `nickelfs://command_input.json` virtual file; `None` means nothing was
 //! collected and is registered as the empty canonical sections, while a
 //! supplied value keeps its content verbatim - including JSON null, which is
-//! data, not the absence of it:
+//! data, not the absence of it; any other non-object is rejected:
 //!
 //! ```rust
 //! use atlas_cli_v2_templates::Template;

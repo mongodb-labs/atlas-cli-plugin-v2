@@ -241,4 +241,11 @@ pub enum RenderError {
         /// Output field name.
         field: &'static str,
     },
+    /// The command input is not a JSON object, so it cannot carry the
+    /// canonical sections.
+    #[error("command input for `{operation_id}` must be a JSON object")]
+    InvalidCommandInput {
+        /// Operation ID used in diagnostics.
+        operation_id: String,
+    },
 }

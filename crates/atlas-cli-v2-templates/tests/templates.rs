@@ -81,6 +81,37 @@ fn command_input_overrides_typed_inputs_and_defaults() {
 }
 
 #[test]
+fn rejects_non_object_command_input() {
+    let template = template();
+    let inputs = template.parse_inputs(&["groupId=g"]).unwrap();
+    let error = template.render(&inputs, Some(&json!([1, 2]))).unwrap_err();
+    assert!(matches!(
+        error,
+        atlas_cli_v2_templates::RenderError::InvalidCommandInput { .. }
+    ));
+}
+
+#[test]
+fn null_command_input_reaches_the_template_as_data() {
+    let source = r#"
+let command_input = import "nickelfs://command_input.json" in
+{
+  operation_id | not_exported = "createCluster",
+  api_version | not_exported = "2023-02-01",
+  input | not_exported = {},
+  url_parameters = {},
+  query_parameters = {},
+  request = (if command_input == null then { from = "is-null" } else command_input.request),
+}
+"#;
+    let template = Template::parse(source).unwrap();
+    let no_inputs: [&str; 0] = [];
+    let inputs = template.parse_inputs(&no_inputs).unwrap();
+    let output = template.render(&inputs, Some(&Value::Null)).unwrap();
+    assert_eq!(output["request"]["from"], "is-null");
+}
+
+#[test]
 fn enum_values_are_validated_by_nickel() {
     let error = template()
         .parse_inputs(&["groupId=g".to_owned(), "tier=M42".to_owned()])
