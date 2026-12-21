@@ -128,3 +128,26 @@ fn rejects_keys_in_the_wrong_format() {
         );
     }
 }
+
+#[test]
+fn command_input_keys_override_flag_keys() {
+    // `keys` participates at default priority, so the command input's
+    // `request.keys` wins over the flag-computed keys.
+    let template = Template::parse(include_str!(
+        "../templates/createGroupClusterIndexRollingIndex_keys.ncl"
+    ))
+    .expect("parse the rolling-index template");
+    let inputs = template
+        .parse_inputs(&["key=a:1".to_owned()])
+        .expect("parse rolling-index inputs");
+    let command_input = serde_json::json!({
+        "request": { "keys": [{ "from-file": "1" }] },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render rolling-index request");
+    assert_eq!(
+        output["request"]["keys"],
+        serde_json::json!([{ "from-file": "1" }])
+    );
+}
