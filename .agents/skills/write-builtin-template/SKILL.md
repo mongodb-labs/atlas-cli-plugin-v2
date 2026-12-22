@@ -126,11 +126,20 @@ let command_input = import "nickelfs://command_input.json" in
 
 **By default, a command is auto-generated from the spec: query string
 parameters, path parameters, and every request-body value reachable by a
-flat flag path — simple types (string, number, boolean), arrays of those
-types, and nested objects flattened into path flags.** A body like
-`{ "a": true, "b": { "c": 1, "d": "hi" } }` generates `--a`, `--b-c`,
-`--b-d`. A template never redeclares any of these; doing so duplicates
-flags the auto-generated command provides for free.
+flat flag path.** A body like `{ "a": true, "b": { "c": 1, "d": "hi" } }`
+generates `--a`, `--b-c`, `--b-d`. What gets flags:
+
+- scalar types — fine
+- nested objects — fine (flattened into path flags)
+- arrays of scalar types — fine
+- **arrays of objects — no flags are generated for these**
+
+Arrays of objects are why templates exist: a flat flag path cannot express
+a repeated structure, so the template declares the array as an
+`Array String` input, defines the flag format in its `doc` string, and
+transforms each entry into the object the API wants. A template never
+redeclares anything the auto-generated command already covers; doing so
+duplicates flags the framework provides for free.
 
 Typed template inputs exist only for what auto-generation cannot express:
 **arrays of objects** assembled from flat flag strings, and defaults a
