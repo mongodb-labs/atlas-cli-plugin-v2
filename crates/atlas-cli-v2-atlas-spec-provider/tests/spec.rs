@@ -4,9 +4,9 @@
 
 use std::{fs, path::Path};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use atlas_cli_v2_atlas_spec_provider::{cache::Cache, downloader::UreqDownloader};
-use openapiv3_resolve::{ResolvedOpenAPI, openapiv3::OpenAPI};
+use openapiv3_resolve::openapiv3::OpenAPI;
 
 /// Latest spec at the time of writing. Same pin as the cleanup tests in
 /// `src/cleanup/mod.rs`, so all tests share one download and one cache entry.
@@ -22,9 +22,19 @@ fn converts_the_real_cached_spec_into_a_spec() -> Result<()> {
 
     let yaml = fs::read_to_string(&path)?;
     let openapi: OpenAPI = serde_saphyr::from_str(&yaml)?;
-    let resolved = ResolvedOpenAPI::try_from(&openapi)?;
+    let spec = atlas_cli_v2_models::spec::Spec::try_from(&openapi)?;
 
-    atlas_cli_v2_models::spec::Spec::try_from(&resolved)?;
+    // Compiling checks each schema against the 2020-12 meta-schema and follows
+    // its references.
+    for operation in spec.operations.values() {
+        for version in operation.versions.values() {
+            let bodies = version.response_bodies.values();
+            for schema in version.request_body.iter().chain(bodies) {
+                jsonschema::draft202012::new(schema.as_value())
+                    .with_context(|| format!("invalid schema in {}", operation.operation_id))?;
+            }
+        }
+    }
 
     Ok(())
 }

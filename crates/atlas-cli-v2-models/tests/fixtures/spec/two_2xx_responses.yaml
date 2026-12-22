@@ -1,0 +1,28 @@
+openapi: 3.0.1
+info:
+  title: Atlas
+  version: "2.0"
+  x-xgen-sha: 0853913ffc1d859f1202cfb3052725355225dc4a
+paths:
+  /api/atlas/v2/groups/{groupId}/access:
+    post:
+      description: Grant the specified access.
+      operationId: grantAccess
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: Unique 24-hexadecimal digit string that identifies your project.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.atlas.2024-10-23+json:
+              schema:
+                type: object
+        "204":
+          description: No content
+          content:
+            application/vnd.atlas.2024-10-23+json: {}
