@@ -80,7 +80,7 @@ fn rejects_keys_in_the_wrong_format() {
 #[test]
 fn renders_update_group_cluster_all_fields() {
     let template = Template::parse(include_str!(
-        "../templates/updateGroupCluster_2024-10-23.ncl"
+        "../templates/updateGroupCluster_default.ncl"
     ))
     .expect("parse the update-cluster template");
     let inputs = template
@@ -106,7 +106,7 @@ fn renders_update_group_cluster_without_optional_fields() {
     // All body fields are optional: a patch carrying only the path
     // parameters is a valid no-op update.
     let template = Template::parse(include_str!(
-        "../templates/updateGroupCluster_2024-10-23.ncl"
+        "../templates/updateGroupCluster_default.ncl"
     ))
     .expect("parse the update-cluster template");
     let inputs = template
