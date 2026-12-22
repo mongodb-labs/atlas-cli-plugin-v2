@@ -58,6 +58,39 @@ Every template is grounded in the pinned Atlas OpenAPI spec — the same one
   `internal/cli/clusters/`) is the L2 curation reference: what users actually
   reach for. Use it to decide which fields matter, not which fields exist.
 
+## Inferring the L2 command from the operation id
+
+Templates attach to operations, so the workflow starts from the
+`operation_id` and recovers the v1 L2 command:
+
+1. Search `mongodb/mongodb-atlas-cli` for the operation id. The generated L1
+   form is `atlas api <tag> <shortId>` (e.g. `atlas api rollingIndex
+   createRollingIndex`); the curated L2 command shows up via the SDK request
+   type it uses (search for the body schema, e.g.
+   `DatabaseRollingIndexRequest`).
+2. Note that mapping is many-to-one and one-to-many: several v1 commands can
+   collapse onto one operation id (`atlas clusters pause`/`start` both map
+   to `updateGroupCluster`), and legacy `atlas api` forms duplicate their
+   curated twins.
+3. The v1 command's flags are the curation reference: which fields to
+   expose, their flag formats, and their validation.
+
+Worked example — the first builtin template:
+
+- `createGroupClusterIndexRollingIndex` → v1
+  `atlas clusters indexes create [indexName] --clusterName … --db …
+  --collection … [--key field:type]… [--sparse] [--file]`, built on
+  `DatabaseRollingIndexRequest`.
+- v1's `indexKeys()` splits each key on `:` and rejects anything that isn't
+  exactly two parts — the same validation the template expresses as
+  `std.array.length parts != 2 → std.fail`, and the same `field:type` flag
+  format documented in the input's `doc` string.
+- The `--sparse` and `--file` flags ride the command input channel in v2.
+
+The merged v1-command-to-operation-id inventory and the prioritized list of
+templates to build live in the research doc "AtlasCLI v2: Which builtin
+templates should we focus first?" (the CLOUDP-484543 curation).
+
 ## The template contract
 
 The full contract lives in the templates crate docs
