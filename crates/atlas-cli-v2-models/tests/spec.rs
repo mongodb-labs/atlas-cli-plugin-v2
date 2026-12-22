@@ -1,5 +1,6 @@
 use atlas_cli_v2_models::spec::{Spec, SpecTryFromError};
-use openapiv3_resolve::{ResolvedOpenAPI, openapiv3::OpenAPI};
+use atlas_cli_v2_models::versioned_mediatype::MediaType;
+use openapiv3_resolve::openapiv3::OpenAPI;
 
 fn convert(fixture: &str) -> Result<Spec, SpecTryFromError> {
     let path = format!(
@@ -8,9 +9,8 @@ fn convert(fixture: &str) -> Result<Spec, SpecTryFromError> {
     );
     let yaml = std::fs::read_to_string(path).unwrap();
     let openapi: OpenAPI = serde_saphyr::from_str(&yaml).unwrap();
-    let resolved = ResolvedOpenAPI::try_from(&openapi).unwrap();
 
-    Spec::try_from(&resolved)
+    Spec::try_from(&openapi)
 }
 
 #[test]
@@ -21,6 +21,28 @@ fn spec_without_operations_keeps_the_xgen_sha() {
 #[test]
 fn converts_an_atlas_style_spec_with_operations() {
     insta::assert_json_snapshot!(convert("three_operations").unwrap());
+}
+
+#[test]
+fn keeps_the_schema_of_a_2xx_response_that_a_schemaless_one_shares_the_media_type_of() {
+    let spec = convert("two_2xx_responses").unwrap();
+    let operation = spec.operations.values().next().unwrap();
+    let version = operation.versions.values().next().unwrap();
+
+    assert_eq!(
+        version.response_bodies.keys().copied().collect::<Vec<_>>(),
+        [MediaType::Json]
+    );
+    assert_eq!(
+        version
+            .response_bodies
+            .values()
+            .next()
+            .unwrap()
+            .clone()
+            .to_value(),
+        serde_json::json!({"type": "object"})
+    );
 }
 
 #[test]
@@ -52,5 +74,13 @@ fn rejects_an_unsupported_verb() {
     assert!(matches!(
         convert("unsupported_verb"),
         Err(SpecTryFromError::UnsupportedVerb(_))
+    ));
+}
+
+#[test]
+fn rejects_a_response_that_references_a_missing_component() {
+    assert!(matches!(
+        convert("missing_response_component"),
+        Err(SpecTryFromError::Unresolvable(_))
     ));
 }

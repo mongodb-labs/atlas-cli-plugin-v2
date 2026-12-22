@@ -67,14 +67,14 @@ paths:
         content:
           application/vnd.atlas.2024-10-23+json:
             schema:
-              type: object
+              $ref: "#/components/schemas/Cluster"
       responses:
         "200":
           description: OK
           content:
             application/vnd.atlas.2024-10-23+json:
               schema:
-                type: object
+                $ref: "#/components/schemas/Cluster"
   /api/atlas/v2/groups/{groupId}/clusters:
     get:
       description: List the clusters for the specified project.
@@ -100,3 +100,59 @@ paths:
                 type: array
                 items:
                   type: object
+components:
+  schemas:
+    Cluster:
+      type: object
+      required: [id, name, password]
+      properties:
+        id:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          description: Human-readable label that identifies the cluster.
+        password:
+          type: string
+          writeOnly: true
+        comment:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        provider:
+          $ref: "#/components/schemas/Provider"
+        parent:
+          $ref: "#/components/schemas/Node"
+    Tag:
+      type: object
+      properties:
+        key:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+    Provider:
+      type: object
+      oneOf:
+        - $ref: "#/components/schemas/AwsProvider"
+      discriminator:
+        propertyName: providerName
+        mapping:
+          AWS: "#/components/schemas/AwsProvider"
+    AwsProvider:
+      type: object
+      properties:
+        region:
+          type: string
+          default: US_EAST_1
+    Node:
+      type: object
+      properties:
+        child:
+          $ref: "#/components/schemas/Node"
+    Unused:
+      type: string

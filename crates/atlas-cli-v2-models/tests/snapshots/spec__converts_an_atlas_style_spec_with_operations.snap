@@ -60,11 +60,25 @@ expression: "convert(\"three_operations\").unwrap()"
       "versions": {
         "preview": {
           "version": "preview",
-          "response_bodies": {}
+          "response_bodies": {
+            "json": {
+              "type": "object"
+            }
+          }
         },
         "2024-10-23": {
           "version": "2024-10-23",
-          "response_bodies": {}
+          "response_bodies": {
+            "json": {
+              "type": "object"
+            },
+            "csv": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -111,7 +125,14 @@ expression: "convert(\"three_operations\").unwrap()"
       "versions": {
         "2024-10-23": {
           "version": "2024-10-23",
-          "response_bodies": {}
+          "response_bodies": {
+            "json": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
         }
       }
     },
@@ -159,7 +180,178 @@ expression: "convert(\"three_operations\").unwrap()"
       "versions": {
         "2024-10-23": {
           "version": "2024-10-23",
-          "response_bodies": {}
+          "request_body": {
+            "type": "object",
+            "properties": {
+              "comment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "description": "Human-readable label that identifies the cluster.",
+                "type": "string"
+              },
+              "parent": {
+                "type": "object",
+                "properties": {
+                  "child": {
+                    "$ref": "#/$defs/Node"
+                  }
+                }
+              },
+              "password": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "object",
+                "discriminator": {
+                  "propertyName": "providerName"
+                },
+                "oneOf": [
+                  {
+                    "properties": {
+                      "providerName": {
+                        "type": "string",
+                        "enum": [
+                          "AWS"
+                        ]
+                      }
+                    },
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "region": {
+                            "type": "string",
+                            "default": "US_EAST_1"
+                          }
+                        }
+                      }
+                    ],
+                    "required": [
+                      "providerName"
+                    ]
+                  }
+                ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "name",
+              "password"
+            ],
+            "$defs": {
+              "Node": {
+                "type": "object",
+                "properties": {
+                  "child": {
+                    "$ref": "#/$defs/Node"
+                  }
+                }
+              }
+            }
+          },
+          "response_bodies": {
+            "json": {
+              "type": "object",
+              "properties": {
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Human-readable label that identifies the cluster.",
+                  "type": "string"
+                },
+                "parent": {
+                  "type": "object",
+                  "properties": {
+                    "child": {
+                      "$ref": "#/$defs/Node"
+                    }
+                  }
+                },
+                "provider": {
+                  "type": "object",
+                  "discriminator": {
+                    "propertyName": "providerName"
+                  },
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "providerName": {
+                          "type": "string",
+                          "enum": [
+                            "AWS"
+                          ]
+                        }
+                      },
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "region": {
+                              "type": "string",
+                              "default": "US_EAST_1"
+                            }
+                          }
+                        }
+                      ],
+                      "required": [
+                        "providerName"
+                      ]
+                    }
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "$defs": {
+                "Node": {
+                  "type": "object",
+                  "properties": {
+                    "child": {
+                      "$ref": "#/$defs/Node"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

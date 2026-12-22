@@ -11,11 +11,13 @@ repository = "https://github.com/mongodb-labs/atlas-cli-plugin-v2"
 [workspace.dependencies]
 anyhow = "1.0.102"
 clap = { version = "4.6.1", features = ["derive"] }
+jsonschema = { version = "0.67.0", default-features = false }
 mockall = "0.15.0"
 nutype = { version = "0.8.0", features = ["serde"] }
 openapiv3 = "2.2.0"
 openapiv3-resolve = "0.2.0"
 schemars = { version = "1.2.3", default-features = false, features = ["std"] }
+serde_json = "1.0.157"
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 ureq = "3.6.0"

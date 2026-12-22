@@ -3,13 +3,15 @@ use std::{collections::BTreeMap, str::FromStr};
 use crate::git_sha::{GitSha, GitShaError};
 use crate::http_verb::{Verb, VerbParseError};
 use crate::operation_id::OperationId;
-use openapiv3_resolve::ResolvedOpenAPI;
-use operation::{Operation, OperationTryNewError};
+use openapiv3_resolve::openapiv3::OpenAPI;
+use openapiv3_resolve::{ResolveError, ResolveWithOpenAPI, ResolvedOpenAPI};
+use operation::{Operation, OperationTryNewError, SourceOperation};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 mod operation;
+mod schema;
 
 /// The Atlas API spec, the way we conceptually talk about it.
 ///
@@ -29,24 +31,48 @@ pub struct Spec {
 /// The `info` extension that holds the commit of the spec repository.
 const XGEN_SHA_EXTENSION: &str = "x-xgen-sha";
 
-impl TryFrom<&ResolvedOpenAPI> for Spec {
+impl TryFrom<&OpenAPI> for Spec {
     type Error = SpecTryFromError;
 
-    fn try_from(openapi: &ResolvedOpenAPI) -> Result<Self, Self::Error> {
-        let xgen_sha = xgen_sha(openapi)?;
+    fn try_from(openapi: &OpenAPI) -> Result<Self, Self::Error> {
+        let resolved = ResolvedOpenAPI::try_from(openapi)?;
+        let xgen_sha = xgen_sha(&resolved)?;
 
         let mut operations = BTreeMap::new();
-        for (path, item) in &openapi.paths().paths {
+        // The resolved document has the paths and verbs of the source, keyed
+        // the same way. Schemas are read from the source, which keeps the
+        // names of the components they reference.
+        for (path, item) in resolved.paths().paths.iter() {
+            let source_item = openapi
+                .paths
+                .paths
+                .get(path)
+                .ok_or_else(|| SpecTryFromError::SourcePathMissing(path.clone()))?
+                .resolve(openapi)?;
             for (verb, operation) in item.iter() {
                 let http_verb = Verb::from_str(verb)?;
-                let operation =
-                    Operation::try_new(path, http_verb, operation).map_err(|source| {
-                        SpecTryFromError::Operation {
-                            path: path.clone(),
-                            verb: http_verb,
-                            source,
-                        }
-                    })?;
+                let source_operation = source_item
+                    .iter()
+                    .find(|(source_verb, _)| *source_verb == verb)
+                    .ok_or(SpecTryFromError::SourceOperationMissing {
+                        path: path.clone(),
+                        verb: http_verb,
+                    })?
+                    .1;
+                let operation = Operation::try_new(
+                    path,
+                    http_verb,
+                    SourceOperation {
+                        resolved: operation,
+                        source: source_operation,
+                        openapi,
+                    },
+                )
+                .map_err(|source| SpecTryFromError::Operation {
+                    path: path.clone(),
+                    verb: http_verb,
+                    source,
+                })?;
 
                 let operation_id = operation.operation_id.clone();
                 if operations.insert(operation_id.clone(), operation).is_some() {
@@ -74,9 +100,11 @@ fn xgen_sha(openapi: &ResolvedOpenAPI) -> Result<GitSha, SpecTryFromError> {
         .map_err(SpecTryFromError::InvalidXgenSha)
 }
 
-/// Why a resolved OpenAPI document could not become a [`Spec`].
+/// Why an OpenAPI document could not become a [`Spec`].
 #[derive(Debug, Error)]
 pub enum SpecTryFromError {
+    #[error(transparent)]
+    Unresolvable(#[from] ResolveError),
     #[error("`info.{XGEN_SHA_EXTENSION}` is missing")]
     MissingXgenSha,
     #[error("`info.{XGEN_SHA_EXTENSION}` is not a string")]
@@ -85,6 +113,10 @@ pub enum SpecTryFromError {
     InvalidXgenSha(#[source] GitShaError),
     #[error(transparent)]
     UnsupportedVerb(#[from] VerbParseError),
+    #[error("the source document has no path `{0}`")]
+    SourcePathMissing(String),
+    #[error("the source document has no {verb:?} operation on `{path}`")]
+    SourceOperationMissing { path: String, verb: Verb },
     #[error("failed to convert operation {verb:?} {path}")]
     Operation {
         path: String,
