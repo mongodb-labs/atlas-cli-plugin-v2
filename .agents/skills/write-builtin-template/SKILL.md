@@ -124,22 +124,28 @@ let command_input = import "nickelfs://command_input.json" in
 
 ## The input rule: scalars come for free
 
-**Typed template inputs exist only for values that need transformation —
-arrays of objects assembled from flat flag strings. Scalar body fields are
-never template inputs.**
+**By default, a command is auto-generated from the spec: query string
+parameters, path parameters, and every request-body key of a simple type —
+string, number, boolean, and arrays of those types — already become
+flags.** A template never redeclares any of them; doing so duplicates
+flags the auto-generated command provides for free.
+
+Typed template inputs exist only for what auto-generation cannot express:
+**arrays of objects** assembled from flat flag strings, and defaults a
+preset wants to contribute.
 
 The reasoning:
 
-- Scalar fields (`mongoDBMajorVersion: "8.0"`, `paused: true`) are
-  expressible as-is: the CLI's generic flags and the `--file` channel
-  collect them into the command input, which overlays the template's
-  request through the `command_input.request & { … }` merge. Declaring them
-  as `--template-parameter` inputs would duplicate a channel the framework
-  already provides. (A preset that wants to *fix* a scalar doesn't declare
-  an input for it — it hardcodes the value in its request expression,
-  where the command input can still override it.)
-- Structured values (arrays of objects) cannot be written as plain flags or
-  JSON scalars. The template's job is exactly this transformation: repeated
+- Simple-typed body fields (`mongoDBMajorVersion: "8.0"`, `paused: true`,
+  `tags` as an array of strings) are auto-generated flags; the CLI
+  collects them into the command input, which overlays the template's
+  request through the `command_input.request & { … }` merge. Declaring
+  them as `--template-parameter` inputs would duplicate a channel the
+  framework already provides. (A preset that wants to *fix* a scalar
+  doesn't declare an input for it — it hardcodes the value in its request
+  expression, where the command input can still override it.)
+- Structured values (arrays of objects) cannot be flat flags. The
+  template's job is exactly this transformation: repeated
   `--template-parameter` flags in a flat string format become the object
   array the API wants. The rolling index template's `key` is the model —
   `--template-parameter key=field:type` flags become
