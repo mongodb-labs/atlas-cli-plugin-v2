@@ -5,11 +5,7 @@ expression: output
 {
   "query_parameters": {},
   "request": {
-    "backupEnabled": true,
-    "mongoDBMajorVersion": "8.0",
-    "paused": false,
-    "pitEnabled": false,
-    "terminationProtectionEnabled": true
+    "paused": false
   },
   "url_parameters": {
     "clusterName": "Cluster0",
