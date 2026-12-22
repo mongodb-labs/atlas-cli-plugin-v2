@@ -1,0 +1,23 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "collection": "listings",
+    "db": "sample_airbnb",
+    "keys": [
+      {
+        "property_type": "1"
+      }
+    ],
+    "options": {
+      "sparse": false
+    }
+  },
+  "url_parameters": {
+    "clusterName": "Cluster0",
+    "groupId": "32b6e34b3d91647abb20e7b8"
+  }
+}

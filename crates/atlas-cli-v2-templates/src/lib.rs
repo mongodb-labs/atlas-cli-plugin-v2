@@ -30,19 +30,57 @@
 //!
 //! [`Template::parse`] validates a Nickel source at runtime,
 //! [`Template::parse_inputs`] converts raw `key=value` strings into typed inputs, and
-//! [`Template::render`] evaluates the template with those inputs.
+//! [`Template::render`] evaluates the template with those inputs plus the optional
+//! JSON collected from the command's flags and file.
 //!
 //! # Template contract
 //!
 //! Each template declares `operation_id`, `api_version`, and `input` as
 //! `not_exported`, then exports `url_parameters`, `query_parameters`, and
 //! `request`. Input fields use Nickel annotations plus `doc`, `default`, and
-//! `optional` metadata.
+//! `optional` metadata; defaults are evaluated once, at parse time, with the
+//! command input as empty sections, so they must not depend on the command's
+//! flags or file content.
+//!
+//! # Command input
+//!
+//! The command input is the JSON the command collects from its flags and file,
+//! with flags taking precedence over the file. It carries the canonical
+//! sections `url_parameters`, `query_parameters`, and `request`, which are
+//! always present; [`Template::render`] guarantees the shape. Templates
+//! import it as a virtual file:
+//!
+//! ```nickel
+//! let command_input = import "nickelfs://command_input.json" in
+//! { ... }
+//! ```
+//!
+//! The precedence order is: template values first, command input on top.
+//! Template-authored fields participate at `default` priority and the command
+//! input merges over them, so command input values win on overlap and
+//! template values fill the gaps:
+//!
+//! ```nickel
+//! let command_input = import "nickelfs://command_input.json" in
+//! {
+//!   url_parameters = command_input.url_parameters
+//!     & { groupId | default = input.groupId },
+//!   request = command_input.request
+//!     & { example | default = input.example },
+//!   ...
+//! }
+//! ```
 //!
 //! # Runtime API
 //!
 //! Raw inputs are matched to the fields returned by [`Template::input`] by name.
-//! Repeated keys supply multiple values to `Array String` fields in occurrence order:
+//! Repeated keys supply multiple values to `Array String` fields in occurrence order.
+//! The JSON collected from the command's flags and file is passed to
+//! [`Template::render`] separately and registered as the
+//! `nickelfs://command_input.json` virtual file; `None` means nothing was
+//! collected and is registered as the empty canonical sections, while a
+//! supplied value keeps its content verbatim - including JSON null, which is
+//! data, not the absence of it; any other non-object is rejected:
 //!
 //! ```rust
 //! use atlas_cli_v2_templates::Template;
@@ -65,7 +103,7 @@
 //!     "example=example".to_owned(),
 //!     "groupId=group".to_owned(),
 //! ])?;
-//! let output = template.render(&inputs)?;
+//! let output = template.render(&inputs, None)?;
 //! assert_eq!(output["url_parameters"]["groupId"], "group");
 //! assert_eq!(output["request"]["example"], "example");
 //! # Ok::<(), Box<dyn std::error::Error>>(())

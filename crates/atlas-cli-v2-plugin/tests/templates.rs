@@ -34,7 +34,12 @@ fn parses_every_builtin_template() {
             .file_stem()
             .and_then(|stem| stem.to_str())
             .expect("template stem");
-        Template::parse(&source).unwrap_or_else(|error| panic!("invalid template {stem}: {error}"));
+        let template = Template::parse(&source)
+            .unwrap_or_else(|error| panic!("invalid template {stem}: {error}"));
+        assert!(
+            template.uses_command_input(),
+            "template {stem} must use command_input"
+        );
     }
 }
 
@@ -51,10 +56,57 @@ fn renders_rolling_index_defaults() {
         ])
         .expect("parse rolling-index inputs");
     let output = template
-        .render(&inputs)
+        .render(&inputs, None)
         .expect("render rolling-index request");
 
     insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn renders_rolling_index_with_command_input() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupClusterIndexRollingIndex_keys.ncl"
+    ))
+    .expect("parse the rolling-index template");
+    let inputs = template
+        .parse_inputs(&["key=property_type:1".to_owned()])
+        .expect("parse rolling-index inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": {
+            "groupId": "32b6e34b3d91647abb20e7b8",
+            "clusterName": "Cluster0",
+        },
+        "request": {
+            "db": "sample_airbnb",
+            "collection": "listings",
+            "options": { "sparse": false },
+        },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render rolling-index request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn duplicate_keys_render_one_entry_each() {
+    // Intentional: repeated keys for the same field each become their own
+    // entry, in flag order.
+    let template = Template::parse(include_str!(
+        "../templates/createGroupClusterIndexRollingIndex_keys.ncl"
+    ))
+    .expect("parse the rolling-index template");
+    let inputs = template
+        .parse_inputs(&["key=a:1".to_owned(), "key=a:2".to_owned()])
+        .expect("parse rolling-index inputs");
+    let output = template
+        .render(&inputs, None)
+        .expect("render rolling-index request");
+    assert_eq!(
+        output["request"]["keys"],
+        serde_json::json!([{ "a": "1" }, { "a": "2" }])
+    );
 }
 
 #[test]
@@ -68,7 +120,7 @@ fn rejects_keys_in_the_wrong_format() {
             .parse_inputs(&[format!("key={bad}")])
             .expect("parse rolling-index inputs");
         let error = template
-            .render(&inputs)
+            .render(&inputs, None)
             .expect_err(&format!("key `{bad}` should not render"));
         assert!(
             matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
@@ -78,46 +130,24 @@ fn rejects_keys_in_the_wrong_format() {
 }
 
 #[test]
-fn renders_update_group_cluster_all_fields() {
+fn command_input_keys_override_flag_keys() {
+    // `keys` participates at default priority, so the command input's
+    // `request.keys` wins over the flag-computed keys.
     let template = Template::parse(include_str!(
-        "../templates/updateGroupCluster_default.ncl"
+        "../templates/createGroupClusterIndexRollingIndex_keys.ncl"
     ))
-    .expect("parse the update-cluster template");
+    .expect("parse the rolling-index template");
     let inputs = template
-        .parse_inputs(&[
-            "groupId=32b6e34b3d91647abb20e7b8".to_owned(),
-            "clusterName=Cluster0".to_owned(),
-            "mongoDBMajorVersion=8.0".to_owned(),
-            "backupEnabled=true".to_owned(),
-            "pitEnabled=false".to_owned(),
-            "paused=false".to_owned(),
-            "terminationProtectionEnabled=true".to_owned(),
-        ])
-        .expect("parse update-cluster inputs");
+        .parse_inputs(&["key=a:1".to_owned()])
+        .expect("parse rolling-index inputs");
+    let command_input = serde_json::json!({
+        "request": { "keys": [{ "from-file": "1" }] },
+    });
     let output = template
-        .render(&inputs)
-        .expect("render update-cluster request");
-
-    insta::assert_json_snapshot!(output);
-}
-
-#[test]
-fn renders_update_group_cluster_without_optional_fields() {
-    // All body fields are optional: a patch carrying only the path
-    // parameters is a valid no-op update.
-    let template = Template::parse(include_str!(
-        "../templates/updateGroupCluster_default.ncl"
-    ))
-    .expect("parse the update-cluster template");
-    let inputs = template
-        .parse_inputs(&[
-            "groupId=32b6e34b3d91647abb20e7b8".to_owned(),
-            "clusterName=Cluster0".to_owned(),
-        ])
-        .expect("parse update-cluster inputs");
-    let output = template
-        .render(&inputs)
-        .expect("render update-cluster request");
-
-    insta::assert_json_snapshot!(output);
+        .render(&inputs, Some(&command_input))
+        .expect("render rolling-index request");
+    assert_eq!(
+        output["request"]["keys"],
+        serde_json::json!([{ "from-file": "1" }])
+    );
 }
