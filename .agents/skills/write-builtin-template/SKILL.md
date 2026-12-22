@@ -233,6 +233,12 @@ keys | default =
 Repeat the exact format (`field:type`, `key=value`) in the field's `doc`
 string; it is the flag's usage text.
 
+When the objects are keyed — tags, for example, are a set with one value
+per key — also reject duplicate keys, rather than merging or silently
+overwriting. Fold over the flag strings accumulating both the built array
+and a seen-keys record, failing on a repeated key (see the
+`updateGroupCluster_default` tags transform).
+
 ## Tests
 
 In `crates/atlas-cli-v2-plugin/tests/templates.rs`:

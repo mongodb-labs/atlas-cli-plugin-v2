@@ -219,3 +219,26 @@ fn rejects_tags_in_the_wrong_format() {
         );
     }
 }
+
+#[test]
+fn rejects_duplicate_tag_keys() {
+    // A tag is a set: one value per key, so repeated keys are rejected
+    // rather than merged or overwritten.
+    let template = Template::parse(include_str!("../templates/updateGroupCluster_default.ncl"))
+        .expect("parse the update-cluster template");
+    for duplicate in [
+        vec!["tag=env=prod".to_owned(), "tag=env=staging".to_owned()],
+        vec!["tag=env=prod".to_owned(), "tag=env=prod".to_owned()],
+    ] {
+        let inputs = template
+            .parse_inputs(&duplicate)
+            .expect("parse update-cluster inputs");
+        let error = template
+            .render(&inputs, None)
+            .expect_err("duplicate tag keys should not render");
+        assert!(
+            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+            "{error:?}"
+        );
+    }
+}
