@@ -9,6 +9,37 @@ The built-in Nickel request templates live in
 `crates/atlas-cli-v2-plugin/templates/`. Each file becomes one L2 command
 surface; the codegen macro consumes them to generate the CLI.
 
+## Templates define a command's defaults
+
+A template is a named preset for one operation. At the CLI level the user
+selects it with `--template <name>` and supplies its declared inputs with
+repeated `--template-parameter <key>=<value>` flags:
+
+```
+atlas v2 clusters update \
+  --template updateGroupCluster_2024-10-23 \
+  --template-parameter tag=env=prod \
+  --template-parameter tag=team=backend \
+  --file request.json
+```
+
+The template's contribution is exactly this:
+
+- Its **typed inputs** (with their `doc` strings) become the
+  `--template-parameter` surface for that preset.
+- Its **Nickel `| default = …` annotations on inputs** become the command's
+  default values: a parameter with a default is optional, and the default
+  applies unless overridden. A preset can also hardcode values directly in
+  its request expression, which the command input can still override.
+- An operation may have **several templates** — the hierarchy model's
+  template lists — each a different preset of defaults and exposed
+  parameters for the same command.
+
+Whatever the template does not declare rides the command input: `--file`
+content and the generic flags, collected by the CLI and overlaid on the
+template's request (template values first, file overrides, flags override
+the file).
+
 ## Ground truth: the Atlas OpenAPI spec
 
 Every template is grounded in the pinned Atlas OpenAPI spec — the same one
@@ -67,21 +98,25 @@ never template inputs.**
 The reasoning:
 
 - Scalar fields (`mongoDBMajorVersion: "8.0"`, `paused: true`) are
-  expressible as-is by generic flags and the `--file` channel. The CLI
-  collects them into the command input, which overlays the template's
+  expressible as-is: the CLI's generic flags and the `--file` channel
+  collect them into the command input, which overlays the template's
   request through the `command_input.request & { … }` merge. Declaring them
-  as typed inputs duplicates a channel the framework already provides.
-- Structured values (arrays of objects) cannot be typed by flat flags. The
-  template's job is exactly this transformation: repeated flat flags in a
-  string format become the object array the API wants. The rolling index
-  template's `key` is the model — `key=field:type` flags become
+  as `--template-parameter` inputs would duplicate a channel the framework
+  already provides. (A preset that wants to *fix* a scalar doesn't declare
+  an input for it — it hardcodes the value in its request expression,
+  where the command input can still override it.)
+- Structured values (arrays of objects) cannot be written as plain flags or
+  JSON scalars. The template's job is exactly this transformation: repeated
+  `--template-parameter` flags in a flat string format become the object
+  array the API wants. The rolling index template's `key` is the model —
+  `--template-parameter key=field:type` flags become
   `"keys": [{ "field": "type" }, …]`.
 
 So the sizing test for a new input field: *can the value be written as a
 plain scalar flag or JSON in `--file`?* Then it comes for free — don't
 declare it. *Is it an array of objects the user should express as repeated
-flags?* Then declare it as `Array String`, define the flag format in the
-`doc` string, and transform it in the request.
+`--template-parameter` flags?* Then declare it as `Array String`, define
+the flag format in the `doc` string, and transform it in the request.
 
 URL parameters (`groupId`, `clusterName`, …) also come for free: the CLI
 knows the path template from the spec and fills `command_input.url_parameters`
