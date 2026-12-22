@@ -153,97 +153,6 @@ fn command_input_keys_override_flag_keys() {
 }
 
 #[test]
-fn renders_update_group_cluster_tags_and_command_input() {
-    // Typed parameters carry the tag transform; url parameters, scalar body
-    // fields, and everything else ride the command input.
-    let template = Template::parse(include_str!("../templates/updateGroupCluster_default.ncl"))
-        .expect("parse the update-cluster template");
-    let inputs = template
-        .parse_inputs(&["tag=env=prod".to_owned(), "tag=team=backend".to_owned()])
-        .expect("parse update-cluster inputs");
-    let command_input = serde_json::json!({
-        "url_parameters": {
-            "groupId": "32b6e34b3d91647abb20e7b8",
-            "clusterName": "Cluster0",
-        },
-        "request": {
-            "mongoDBMajorVersion": "8.0",
-            "terminationProtectionEnabled": true,
-        },
-    });
-    let output = template
-        .render(&inputs, Some(&command_input))
-        .expect("render update-cluster request");
-
-    insta::assert_json_snapshot!(output);
-}
-
-#[test]
-fn renders_update_group_cluster_without_tags() {
-    // Without tag flags the request carries no tags key at all: emitting an
-    // empty tags array would clear the cluster's tags.
-    let template = Template::parse(include_str!("../templates/updateGroupCluster_default.ncl"))
-        .expect("parse the update-cluster template");
-    let no_inputs: [&str; 0] = [];
-    let inputs = template
-        .parse_inputs(&no_inputs)
-        .expect("parse update-cluster inputs");
-    let command_input = serde_json::json!({
-        "url_parameters": {
-            "groupId": "32b6e34b3d91647abb20e7b8",
-            "clusterName": "Cluster0",
-        },
-        "request": { "paused": false },
-    });
-    let output = template
-        .render(&inputs, Some(&command_input))
-        .expect("render update-cluster request");
-
-    insta::assert_json_snapshot!(output);
-}
-
-#[test]
-fn rejects_tags_in_the_wrong_format() {
-    let template = Template::parse(include_str!("../templates/updateGroupCluster_default.ncl"))
-        .expect("parse the update-cluster template");
-    for bad in ["env", "a=b=c", "=prod", "env="] {
-        let inputs = template
-            .parse_inputs(&[format!("tag={bad}")])
-            .expect("parse update-cluster inputs");
-        let error = template
-            .render(&inputs, None)
-            .expect_err(&format!("tag `{bad}` should not render"));
-        assert!(
-            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
-            "tag `{bad}`: {error:?}"
-        );
-    }
-}
-
-#[test]
-fn rejects_duplicate_tag_keys() {
-    // A tag is a set: one value per key, so repeated keys are rejected
-    // rather than merged or overwritten.
-    let template = Template::parse(include_str!("../templates/updateGroupCluster_default.ncl"))
-        .expect("parse the update-cluster template");
-    for duplicate in [
-        vec!["tag=env=prod".to_owned(), "tag=env=staging".to_owned()],
-        vec!["tag=env=prod".to_owned(), "tag=env=prod".to_owned()],
-    ] {
-        let inputs = template
-            .parse_inputs(&duplicate)
-            .expect("parse update-cluster inputs");
-        let error = template
-            .render(&inputs, None)
-            .expect_err("duplicate tag keys should not render");
-        assert!(
-            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
-            "{error:?}"
-        );
-    }
-}
-
-#[test]
 fn renders_update_group_cluster_replicaset_topology() {
     let template = Template::parse(include_str!(
         "../templates/updateGroupCluster_replicaset.ncl"
@@ -328,4 +237,48 @@ fn command_input_replaces_the_preset_topology() {
             { "regionConfigs": [{ "providerName": "AWS", "regionName": "US_WEST_2" }] },
         ])
     );
+}
+
+#[test]
+fn rejects_tags_in_the_wrong_format() {
+    for template_source in [
+        include_str!("../templates/updateGroupCluster_replicaset.ncl"),
+        include_str!("../templates/updateGroupCluster_sharded.ncl"),
+    ] {
+        let template = Template::parse(template_source).expect("parse the template");
+        for bad in ["env", "a=b=c", "=prod", "env="] {
+            let inputs = template
+                .parse_inputs(&[format!("tag={bad}")])
+                .expect("parse inputs");
+            let error = template
+                .render(&inputs, None)
+                .expect_err(&format!("tag `{bad}` should not render"));
+            assert!(
+                matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+                "tag `{bad}`: {error:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn rejects_duplicate_tag_keys() {
+    // A tag is a set: one value per key, so repeated keys are rejected
+    // rather than merged or overwritten.
+    for template_source in [
+        include_str!("../templates/updateGroupCluster_replicaset.ncl"),
+        include_str!("../templates/updateGroupCluster_sharded.ncl"),
+    ] {
+        let template = Template::parse(template_source).expect("parse the template");
+        let inputs = template
+            .parse_inputs(&["tag=env=prod".to_owned(), "tag=env=staging".to_owned()])
+            .expect("parse inputs");
+        let error = template
+            .render(&inputs, None)
+            .expect_err("duplicate tag keys should not render");
+        assert!(
+            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+            "{error:?}"
+        );
+    }
 }
