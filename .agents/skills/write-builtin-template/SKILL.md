@@ -125,9 +125,11 @@ let command_input = import "nickelfs://command_input.json" in
 ## The input rule: scalars come for free
 
 **By default, a command is auto-generated from the spec: query string
-parameters, path parameters, and every request-body key of a simple type —
-string, number, boolean, and arrays of those types — already become
-flags.** A template never redeclares any of them; doing so duplicates
+parameters, path parameters, and every request-body value reachable by a
+flat flag path — simple types (string, number, boolean), arrays of those
+types, and nested objects flattened into path flags.** A body like
+`{ "a": true, "b": { "c": 1, "d": "hi" } }` generates `--a`, `--b-c`,
+`--b-d`. A template never redeclares any of these; doing so duplicates
 flags the auto-generated command provides for free.
 
 Typed template inputs exist only for what auto-generation cannot express:
