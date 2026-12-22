@@ -15,6 +15,7 @@ mockall = "0.15.0"
 nutype = { version = "0.8.0", features = ["serde"] }
 openapiv3 = "2.2.0"
 openapiv3-resolve = "0.2.0"
+schemars = { version = "1.2.3", default-features = false, features = ["std"] }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 ureq = "3.6.0"

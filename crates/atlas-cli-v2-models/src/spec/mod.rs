@@ -20,7 +20,7 @@ mod operation;
 /// type in the `Accept` header (for example `application/vnd.atlas.2024-10-23+json`),
 /// which OpenAPI can only express as separate content entries buried in each
 /// response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Spec {
     pub operations: BTreeMap<OperationId, Operation>,
     pub xgen_sha: GitSha,

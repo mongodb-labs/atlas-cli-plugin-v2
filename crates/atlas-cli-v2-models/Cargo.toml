@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 nutype.workspace = true
 openapiv3-resolve.workspace = true
+schemars.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror.workspace = true
 

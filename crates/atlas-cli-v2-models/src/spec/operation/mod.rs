@@ -22,7 +22,7 @@ use headers::{Headers, HeadersTryNewError};
 use path::{ParameterizedPath, ParameterizedPathTryNewError};
 use version::{OperationVersion, OperationVersionTryNewError};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Operation {
     pub description: NonEmptyString,
     pub operation_id: OperationId,
