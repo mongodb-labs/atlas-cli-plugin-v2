@@ -134,12 +134,14 @@ generates `--a`, `--b-c`, `--b-d`. What gets flags:
 - arrays of scalar types — fine
 - **arrays of objects — no flags are generated for these**
 
-Arrays of objects are why templates exist: a flat flag path cannot express
-a repeated structure, so the template declares the array as an
-`Array String` input, defines the flag format in its `doc` string, and
-transforms each entry into the object the API wants. A template never
-redeclares anything the auto-generated command already covers; doing so
-duplicates flags the framework provides for free.
+Arrays of objects are the primary reason templates exist: a flat flag path
+cannot express a repeated structure, so the template declares the array as
+an `Array String` input, defines the flag format in its `doc` string, and
+transforms each entry into the object the API wants. A secondary reason is
+logic: some values must be set together or derived from one another, and
+plain flags cannot express that. A template never redeclares anything the
+auto-generated command already covers; doing so duplicates flags the
+framework provides for free.
 
 Typed template inputs exist only for what auto-generation cannot express:
 **arrays of objects** assembled from flat flag strings, and defaults a
@@ -165,8 +167,40 @@ The reasoning:
 So the sizing test for a new input field: *can the value be written as a
 plain scalar flag or JSON in `--file`?* Then it comes for free — don't
 declare it. *Is it an array of objects the user should express as repeated
-`--template-parameter` flags?* Then declare it as `Array String`, define
-the flag format in the `doc` string, and transform it in the request.
+`--template-parameter` flags, or a value that must drive or derive from
+other values?* Then it belongs in the template.
+
+## Logic: values that travel together
+
+Auto-generated flags are independent; some requests aren't. When values
+must be set together, derived from one another, or included only
+conditionally, the template expresses that in its request computation.
+The example fixture shows the pattern — one input driving a pair of body
+fields:
+
+```nickel
+request =
+  command_input.request
+  & {
+    example | default = input.example,
+    ...
+  }
+  & (
+    if input.backup then
+      {
+        backupEnabled | default = true,
+        pitEnabled | default = true,
+      }
+    else
+      {}
+  )
+```
+
+Setting `--template-parameter backup=true` enables both `backupEnabled`
+and `pitEnabled` together — something no combination of independent flags
+can guarantee. The same mechanism covers derived values (one input
+computed into several body fields) and conditional sections (fields that
+only apply when another is set).
 
 URL parameters (`groupId`, `clusterName`, …) also come for free: the CLI
 knows the path template from the spec and fills `command_input.url_parameters`
