@@ -242,3 +242,90 @@ fn rejects_duplicate_tag_keys() {
         );
     }
 }
+
+#[test]
+fn renders_update_group_cluster_replicaset_topology() {
+    let template = Template::parse(include_str!(
+        "../templates/updateGroupCluster_replicaset.ncl"
+    ))
+    .expect("parse the replicaset template");
+    let inputs = template
+        .parse_inputs(&[
+            "provider=GCP".to_owned(),
+            "region=EASTERN_US".to_owned(),
+            "instanceSize=M30".to_owned(),
+            "nodeCount=5".to_owned(),
+            "tag=env=prod".to_owned(),
+        ])
+        .expect("parse replicaset inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": {
+            "groupId": "32b6e34b3d91647abb20e7b8",
+            "clusterName": "Cluster0",
+        },
+        "request": { "mongoDBMajorVersion": "8.0" },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render replicaset request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn renders_update_group_cluster_sharded_topology() {
+    let template = Template::parse(include_str!("../templates/updateGroupCluster_sharded.ncl"))
+        .expect("parse the sharded template");
+    let inputs = template
+        .parse_inputs(&[
+            "instanceSize=M30".to_owned(),
+            "nodeCount=3".to_owned(),
+            "tag=env=prod".to_owned(),
+        ])
+        .expect("parse sharded inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": {
+            "groupId": "32b6e34b3d91647abb20e7b8",
+            "clusterName": "Cluster0",
+        },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render sharded request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn command_input_replaces_the_preset_topology() {
+    // replicationSpecs is an array, so the command input's value replaces
+    // the preset's wholesale rather than deep-merging.
+    let template = Template::parse(include_str!(
+        "../templates/updateGroupCluster_replicaset.ncl"
+    ))
+    .expect("parse the replicaset template");
+    let no_inputs: [&str; 0] = [];
+    let inputs = template
+        .parse_inputs(&no_inputs)
+        .expect("parse replicaset inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": {
+            "groupId": "32b6e34b3d91647abb20e7b8",
+            "clusterName": "Cluster0",
+        },
+        "request": {
+            "replicationSpecs": [
+                { "regionConfigs": [{ "providerName": "AWS", "regionName": "US_WEST_2" }] },
+            ],
+        },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render replicaset request");
+    assert_eq!(
+        output["request"]["replicationSpecs"],
+        serde_json::json!([
+            { "regionConfigs": [{ "providerName": "AWS", "regionName": "US_WEST_2" }] },
+        ])
+    );
+}
