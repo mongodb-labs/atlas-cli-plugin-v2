@@ -120,7 +120,13 @@ let command_input = import "nickelfs://command_input.json" in
   records.
 - Every input field needs a `doc` string (it becomes the flag help text) and
   a type annotation.
-- File name: `<operationId>_<apiVersion>.ncl`.
+- File name: `<operationId>_<name>.ncl`, where the name distinguishes the
+  operation's templates from one another. For an operation's only template
+  the name is conventionally its API version
+  (`updateGroupCluster_2024-10-23.ncl`); when an operation has several
+  presets, the names are semantic — `createGroupClusterIndexRollingIndex_keys.ncl`
+  is the keys preset. The file stem is the template's identifier, what the
+  user passes to `--template`.
 
 ## The input rule: scalars come for free
 
