@@ -3,6 +3,7 @@
 groups:
   Clusters:
     description: Manage your Atlas clusters.
+    mainEntity: Cluster
     entities:
       Cluster:
         description: Manage cluster lifecycle and configurations.
@@ -89,6 +90,7 @@ groups:
           updateSchedule: updateGroupClusterBackupSchedule
   Processes:
     description: Manage the MongoDB processes in your project.
+    mainEntity: Process
     entities:
       Process:
         description: Manage the MongoDB processes in your project.
