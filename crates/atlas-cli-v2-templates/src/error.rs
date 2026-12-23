@@ -1,7 +1,6 @@
 use std::fmt;
 
 use nickel_lang_core::{
-    deserialize::RustDeserializationError,
     error::{
         Error as NickelCoreError,
         report::{ColorOpt, report_as_str},
@@ -223,15 +222,6 @@ pub enum RenderError {
         /// The original JSON conversion error.
         #[source]
         source: serde_json::Error,
-    },
-    /// The Nickel result could not be converted to JSON.
-    #[error("failed to deserialize output for `{operation_id}`")]
-    Deserialization {
-        /// Operation ID used in diagnostics.
-        operation_id: String,
-        /// The original Nickel deserialization error.
-        #[source]
-        source: RustDeserializationError,
     },
     /// A required output field is not an object.
     #[error("template `{operation_id}` output `{field}` must be an object")]

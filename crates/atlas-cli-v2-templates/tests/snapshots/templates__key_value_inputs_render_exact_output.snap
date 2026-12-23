@@ -4,11 +4,11 @@ expression: output
 ---
 {
   "query_parameters": {
-    "limit": 42.0
+    "limit": 42
   },
   "request": {
     "backupEnabled": true,
-    "count": 3.0,
+    "count": 3,
     "example": "example-override",
     "pitEnabled": true,
     "tags": [

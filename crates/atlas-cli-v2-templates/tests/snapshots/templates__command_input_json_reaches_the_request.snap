@@ -5,7 +5,7 @@ expression: output
 {
   "query_parameters": {},
   "request": {
-    "count": 1.0,
+    "count": 1,
     "example": "example",
     "options": {
       "sparse": true
