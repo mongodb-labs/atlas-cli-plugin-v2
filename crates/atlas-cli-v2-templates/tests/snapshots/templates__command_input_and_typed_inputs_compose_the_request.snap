@@ -6,7 +6,7 @@ expression: output
   "query_parameters": {},
   "request": {
     "collection": "listings",
-    "count": 1.0,
+    "count": 1,
     "db": "sample_airbnb",
     "example": "example",
     "tags": [],

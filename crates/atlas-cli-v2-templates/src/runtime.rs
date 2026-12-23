@@ -3,7 +3,6 @@ use nickel_lang_core::{
     eval::cache::CacheImpl,
     program::{Program, ProgramBuilder},
 };
-use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::{NickelProgramError, RenderError};
@@ -133,7 +132,10 @@ pub(crate) fn render_source(
             });
         }
     };
-    let value = Value::deserialize(value).map_err(|error| RenderError::Deserialization {
+    // Serialize rather than deserialize: Nickel's serializer emits integral
+    // numbers as JSON integers, while its deserializer forwards every number
+    // as f64, which rendered integers as floats (3.0 instead of 3).
+    let value = serde_json::to_value(&value).map_err(|error| RenderError::Json {
         operation_id: operation_id.to_owned(),
         source: error,
     })?;
