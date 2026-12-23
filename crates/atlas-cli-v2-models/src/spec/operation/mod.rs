@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
 use openapiv3_resolve::indexmap::IndexMap;
+use openapiv3_resolve::openapiv3::{self, OpenAPI, StatusCode};
 use openapiv3_resolve::{
-    ResolvedMediaType, ResolvedOperation, ResolvedParameter, Shared, openapiv3::StatusCode,
+    ResolveError, ResolveOptionalWithOpenAPI, ResolveWithOpenAPI, ResolvedOperation,
+    ResolvedParameter, Shared,
 };
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +24,10 @@ use headers::{Headers, HeadersTryNewError};
 use path::{ParameterizedPath, ParameterizedPathTryNewError};
 use version::{OperationVersion, OperationVersionTryNewError};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// The media types of one or more `content` maps, per API version.
+type VersionedContent<'a> = BTreeMap<Version, BTreeMap<MediaType, &'a openapiv3::MediaType>>;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Operation {
     pub description: NonEmptyString,
     pub operation_id: OperationId,
@@ -32,22 +37,32 @@ pub struct Operation {
     pub versions: BTreeMap<Version, OperationVersion>,
 }
 
+/// One OpenAPI operation in the two forms the conversion reads, plus the
+/// document they are part of: `resolved` and `source` are the resolved and the
+/// unresolved form of the same operation of `openapi`.
+pub(super) struct SourceOperation<'a> {
+    pub(super) resolved: &'a ResolvedOperation,
+    pub(super) source: &'a openapiv3::Operation,
+    pub(super) openapi: &'a OpenAPI,
+}
+
 impl Operation {
-    /// Converts one resolved OpenAPI operation, found at `path` with `http_verb`.
+    /// Converts one OpenAPI operation, found at `path` with `http_verb`.
     pub(super) fn try_new(
         path: &str,
         http_verb: Verb,
-        operation: &ResolvedOperation,
+        operation: SourceOperation<'_>,
     ) -> Result<Self, OperationTryNewError> {
         let description = NonEmptyString::try_new(
             operation
+                .resolved
                 .description
                 .as_deref()
                 .ok_or(OperationTryNewError::MissingDescription)?,
         )
         .map_err(OperationTryNewError::EmptyDescription)?;
 
-        let operation_id = match operation.operation_id.as_deref() {
+        let operation_id = match operation.resolved.operation_id.as_deref() {
             None => return Err(OperationTryNewError::MissingOperationId),
             Some(operation_id) => operation_id
                 .parse()
@@ -56,15 +71,15 @@ impl Operation {
 
         // The CLI does not support cookie parameters.
         // Throw an Err if we encounter one.
-        reject_cookie_parameters(&operation.parameters)?;
+        reject_cookie_parameters(&operation.resolved.parameters)?;
 
         // Group requests and responses per version
-        let versions = versions(operation)?;
+        let versions = versions(operation.source, operation.openapi)?;
 
-        let path = ParameterizedPath::try_new(path, &operation.parameters)
+        let path = ParameterizedPath::try_new(path, &operation.resolved.parameters)
             .map_err(OperationTryNewError::InvalidPath)?;
 
-        let headers = Headers::try_new(&operation.parameters)
+        let headers = Headers::try_new(&operation.resolved.parameters)
             .map_err(OperationTryNewError::InvalidHeaders)?;
 
         Ok(Self {
@@ -96,14 +111,15 @@ fn reject_cookie_parameters(
 /// Builds one [`OperationVersion`] per API version the operation serves,
 /// grouped by version and checked against each other.
 fn versions(
-    operation: &ResolvedOperation,
+    operation: &openapiv3::Operation,
+    openapi: &OpenAPI,
 ) -> Result<BTreeMap<Version, OperationVersion>, OperationTryNewError> {
     // Group the response schemas per version
-    let response_bodies = response_bodies(operation)?;
+    let response_bodies = response_bodies(operation, openapi)?;
 
     // Group request  schemas per version and content type
     // Operations don't need to have a request body, so return an empty BTreeMap if it's not defined
-    let request_versions = match operation.request_body.as_deref() {
+    let request_versions = match operation.request_body.resolve_optional(openapi)? {
         Some(request_body) => versioned_content(&request_body.content)?,
         None => BTreeMap::new(),
     };
@@ -123,8 +139,12 @@ fn versions(
     // Combine request bodies and responses into a BTreeMap<Verion, OperationVersion>
     let mut versions = BTreeMap::new();
     for (version, version_responses) in response_bodies {
-        let operation_version =
-            OperationVersion::try_new(version, request_bodies.remove(&version), version_responses)?;
+        let operation_version = OperationVersion::try_new(
+            version,
+            request_bodies.remove(&version),
+            version_responses,
+            openapi,
+        )?;
         versions.insert(version, operation_version);
     }
 
@@ -133,11 +153,11 @@ fn versions(
 
 /// Collects the media types of the 2xx responses of each API version the
 /// operation serves. Other status codes do not exist for the CLI.
-fn response_bodies(
-    operation: &ResolvedOperation,
-) -> Result<BTreeMap<Version, BTreeMap<MediaType, &ResolvedMediaType>>, OperationTryNewError> {
-    let mut response_bodies: BTreeMap<Version, BTreeMap<MediaType, &ResolvedMediaType>> =
-        BTreeMap::new();
+fn response_bodies<'a>(
+    operation: &'a openapiv3::Operation,
+    openapi: &'a OpenAPI,
+) -> Result<VersionedContent<'a>, OperationTryNewError> {
+    let mut response_bodies = VersionedContent::new();
     for (status_code, response) in &operation.responses.responses {
         let StatusCode::Code(code) = *status_code else {
             continue;
@@ -145,11 +165,15 @@ fn response_bodies(
         if !(200..=299).contains(&code) {
             continue;
         }
-        for (version, media_types) in versioned_content(&response.content)? {
-            response_bodies
-                .entry(version)
-                .or_default()
-                .extend(media_types);
+        for (version, media_types) in versioned_content(&response.resolve(openapi)?.content)? {
+            // A response without a schema has no body (a `204`): it must not
+            // overwrite the schema of an earlier 2xx response that shares its
+            // media type.
+            response_bodies.entry(version).or_default().extend(
+                media_types
+                    .into_iter()
+                    .filter(|(_, media)| media.schema.is_some()),
+            );
         }
     }
     Ok(response_bodies)
@@ -158,8 +182,8 @@ fn response_bodies(
 /// Picks the request body media type of each API version. A version sends at
 /// most one request body media type.
 fn request_bodies(
-    request_versions: BTreeMap<Version, BTreeMap<MediaType, &ResolvedMediaType>>,
-) -> Result<BTreeMap<Version, &ResolvedMediaType>, OperationTryNewError> {
+    request_versions: VersionedContent<'_>,
+) -> Result<BTreeMap<Version, &openapiv3::MediaType>, OperationTryNewError> {
     let mut request_bodies = BTreeMap::new();
     for (version, media_types) in request_versions {
         if media_types.len() > 1 {
@@ -179,9 +203,9 @@ fn request_bodies(
 /// Content types without an Atlas version, e.g. plain `application/json`,
 /// cannot be attributed to an operation version and are skipped.
 fn versioned_content(
-    content: &IndexMap<String, ResolvedMediaType>,
-) -> Result<BTreeMap<Version, BTreeMap<MediaType, &ResolvedMediaType>>, OperationTryNewError> {
-    let mut versions: BTreeMap<Version, BTreeMap<MediaType, &ResolvedMediaType>> = BTreeMap::new();
+    content: &IndexMap<String, openapiv3::MediaType>,
+) -> Result<VersionedContent<'_>, OperationTryNewError> {
+    let mut versions = VersionedContent::new();
     for (content_type, media_type) in content {
         let header = match content_type.parse::<VersionedAcceptHeader>() {
             Ok(header) => header,
@@ -201,9 +225,11 @@ fn versioned_content(
     Ok(versions)
 }
 
-/// Why a resolved OpenAPI operation could not become an [`Operation`].
+/// Why an OpenAPI operation could not become an [`Operation`].
 #[derive(Debug, thiserror::Error)]
 pub enum OperationTryNewError {
+    #[error(transparent)]
+    UnresolvedReference(#[from] ResolveError),
     #[error("description is missing")]
     MissingDescription,
     #[error("description is empty")]
@@ -253,7 +279,17 @@ mod tests {
 
         let (path, item) = resolved.paths().paths.iter().next().unwrap();
         let (verb, operation) = item.iter().next().unwrap();
-        Operation::try_new(path, Verb::from_str(verb).unwrap(), operation)
+        let source_item = openapi.paths.paths.values().next().unwrap();
+        let (_, source_operation) = source_item.as_item().unwrap().iter().next().unwrap();
+        Operation::try_new(
+            path,
+            Verb::from_str(verb).unwrap(),
+            SourceOperation {
+                resolved: operation,
+                source: source_operation,
+                openapi: &openapi,
+            },
+        )
     }
 
     #[test]
@@ -329,14 +365,8 @@ mod tests {
         ));
     }
 
-    fn media_type() -> ResolvedMediaType {
-        ResolvedMediaType {
-            schema: None,
-            example: None,
-            examples: IndexMap::new(),
-            encoding: IndexMap::new(),
-            extensions: IndexMap::new(),
-        }
+    fn media_type() -> openapiv3::MediaType {
+        openapiv3::MediaType::default()
     }
 
     #[test]

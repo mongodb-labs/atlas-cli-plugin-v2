@@ -26,7 +26,6 @@
     )
 )]
 
-pub mod datatypes;
 pub mod git_sha;
 pub mod hierarchy;
 pub mod http_verb;

@@ -153,6 +153,58 @@ fn command_input_keys_override_flag_keys() {
 }
 
 #[test]
+fn keys_from_file_only_render() {
+    // `key` is optional so the keys can come entirely from the command input:
+    // with no --key flags, the file's `request.keys` stands.
+    let template = Template::parse(include_str!(
+        "../templates/createGroupClusterIndexRollingIndex_keys.ncl"
+    ))
+    .expect("parse the rolling-index template");
+    let no_inputs: [&str; 0] = [];
+    let inputs = template
+        .parse_inputs(&no_inputs)
+        .expect("no flags is valid; keys may come from the file");
+    let command_input = serde_json::json!({
+        "url_parameters": {
+            "groupId": "32b6e34b3d91647abb20e7b8",
+            "clusterName": "Cluster0",
+        },
+        "request": {
+            "db": "sample_airbnb",
+            "collection": "listings",
+            "keys": [{ "property_type": "1" }, { "room_type": "1" }],
+        },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render rolling-index request");
+    assert_eq!(
+        output["request"]["keys"],
+        serde_json::json!([{ "property_type": "1" }, { "room_type": "1" }])
+    );
+}
+
+#[test]
+fn keys_from_no_channel_render_without_keys() {
+    // Neither flags nor file: the request carries no `keys` key at all. The
+    // template cannot distinguish a real no-file render from parse-time
+    // evaluation (both see empty command input sections), so failing loudly
+    // here is inexpressible; the API rejects a keys-less index request.
+    let template = Template::parse(include_str!(
+        "../templates/createGroupClusterIndexRollingIndex_keys.ncl"
+    ))
+    .expect("parse the rolling-index template");
+    let no_inputs: [&str; 0] = [];
+    let inputs = template
+        .parse_inputs(&no_inputs)
+        .expect("no flags is valid");
+    let output = template
+        .render(&inputs, None)
+        .expect("render rolling-index request");
+    assert!(output["request"].get("keys").is_none());
+}
+
+#[test]
 fn renders_update_group_cluster_replicaset_topology() {
     let template = Template::parse(include_str!(
         "../templates/updateGroupCluster_replicaset.ncl"
