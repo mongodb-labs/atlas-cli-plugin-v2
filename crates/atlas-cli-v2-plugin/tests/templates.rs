@@ -418,3 +418,284 @@ fn rejects_policy_items_in_the_wrong_format() {
         );
     }
 }
+
+// ---------------------------------------------------------------------
+// Database users (create + update share the roles/scopes transform)
+
+#[test]
+fn renders_database_user_roles_and_scopes() {
+    for template_source in [
+        include_str!("../templates/createGroupDatabaseUser_roles.ncl"),
+        include_str!("../templates/updateGroupDatabaseUser_roles.ncl"),
+    ] {
+        let template = Template::parse(template_source).expect("parse the database user template");
+        let inputs = template
+            .parse_inputs(&[
+                "role=readWrite@admin".to_owned(),
+                "role=read@reports".to_owned(),
+                "scope=Cluster0@CLUSTER".to_owned(),
+            ])
+            .expect("parse database user inputs");
+        let command_input = serde_json::json!({
+            "url_parameters": { "groupId": "32b6e34b3d91647abb20e7b8", "databaseName": "admin", "username": "david" },
+            "request": { "password": "pw12345" },
+        });
+        let output = template
+            .render(&inputs, Some(&command_input))
+            .expect("render database user request");
+
+        insta::assert_json_snapshot!(output);
+    }
+}
+
+#[test]
+fn rejects_malformed_roles_and_scopes() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupDatabaseUser_roles.ncl"
+    ))
+    .expect("parse the database user template");
+    for bad in [
+        vec!["role=readWrite".to_owned()],
+        vec!["role=@admin".to_owned()],
+        vec!["role=read@".to_owned()],
+        vec!["scope=Cluster0".to_owned()],
+    ] {
+        let inputs = template.parse_inputs(&bad).expect("parse inputs");
+        let error = template
+            .render(&inputs, None)
+            .expect_err("malformed role/scope should not render");
+        assert!(
+            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+            "{error:?}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------
+// Alert configs (create + update share the matchers transform)
+
+#[test]
+fn renders_alert_config_matchers() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupAlertConfig_matchers.ncl"
+    ))
+    .expect("parse the alert config template");
+    let inputs = template
+        .parse_inputs(&["matcher=TYPE_NAME:EQUALS:PRIMARY".to_owned()])
+        .expect("parse alert config inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": { "groupId": "32b6e34b3d91647abb20e7b8" },
+        "request": {
+            "eventTypeName": "OUTSIDE_METRIC_THRESHOLD",
+            "enabled": true,
+            "metricThreshold": { "metricName": "DISK_UTIL", "operator": ">", "threshold": 90, "units": "RAW" },
+        },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render alert config request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn rejects_malformed_matchers() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupAlertConfig_matchers.ncl"
+    ))
+    .expect("parse the alert config template");
+    for bad in [
+        "TYPE_NAME:EQUALS",
+        "TYPE_NAME::PRIMARY",
+        ":EQUALS:PRIMARY",
+        "TYPE_NAME",
+    ] {
+        let inputs = template
+            .parse_inputs(&[format!("matcher={bad}")])
+            .expect("parse inputs");
+        let error = template
+            .render(&inputs, None)
+            .expect_err("malformed matcher should not render");
+        assert!(
+            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+            "matcher `{bad}`: {error:?}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------
+// Access lists (project + org API key share the entries transform)
+
+#[test]
+fn renders_access_list_entries() {
+    for (name, template_source) in [
+        (
+            "group",
+            include_str!("../templates/createGroupAccessListEntry_entries.ncl"),
+        ),
+        (
+            "org",
+            include_str!("../templates/createOrgApiKeyAccessListEntry_entries.ncl"),
+        ),
+    ] {
+        let template = Template::parse(template_source).expect("parse the access list template");
+        let inputs = template
+            .parse_inputs(&[
+                "entry=192.168.1.15".to_owned(),
+                "entry=192.168.1.0/24".to_owned(),
+            ])
+            .expect("parse access list inputs");
+        let url = if name == "group" {
+            serde_json::json!({ "groupId": "32b6e34b3d91647abb20e7b8" })
+        } else {
+            serde_json::json!({ "orgId": "32b6e34b3d91647abb20e7b8", "apiUserId": "5b65f2f4fc21895c9d97fce2" })
+        };
+        let command_input = serde_json::json!({
+            "url_parameters": url,
+            "request": { "comment": "lab machine" },
+        });
+        let output = template
+            .render(&inputs, Some(&command_input))
+            .expect("render access list request");
+
+        insta::assert_json_snapshot!(output);
+    }
+}
+
+#[test]
+fn rejects_open_access_and_empty_entries() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupAccessListEntry_entries.ncl"
+    ))
+    .expect("parse the access list template");
+    for bad in ["0.0.0.0/0", ""] {
+        let inputs = template
+            .parse_inputs(&[format!("entry={bad}")])
+            .expect("parse inputs");
+        let error = template
+            .render(&inputs, None)
+            .expect_err("unsafe entry should not render");
+        assert!(
+            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+            "entry `{bad}`: {error:?}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------
+// Custom DB roles (create + update share the privileges transform)
+
+#[test]
+fn renders_custom_db_role_privileges() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupCustomDbRoleRole_privileges.ncl"
+    ))
+    .expect("parse the custom role template");
+    let inputs = template
+        .parse_inputs(&[
+            "privilege=FIND@databaseName.collectionName".to_owned(),
+            "privilege=INSERT@databaseName".to_owned(),
+            "privilege=GET_CMD_LINE_OPTS".to_owned(),
+            "inheritedRole=read@databaseName".to_owned(),
+        ])
+        .expect("parse custom role inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": { "groupId": "32b6e34b3d91647abb20e7b8" },
+        "request": { "roleName": "myRole" },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render custom role request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn rejects_malformed_privileges() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupCustomDbRoleRole_privileges.ncl"
+    ))
+    .expect("parse the custom role template");
+    for bad in [
+        vec!["privilege=@database".to_owned()],
+        vec!["inheritedRole=read".to_owned()],
+        vec!["inheritedRole=@database".to_owned()],
+    ] {
+        let inputs = template.parse_inputs(&bad).expect("parse inputs");
+        let error = template
+            .render(&inputs, None)
+            .expect_err("malformed privilege should not render");
+        assert!(
+            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+            "{error:?}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------
+// Cluster create presets (mirroring the update family)
+
+#[test]
+fn renders_create_group_cluster_replicaset() {
+    let template = Template::parse(include_str!(
+        "../templates/createGroupCluster_replicaset.ncl"
+    ))
+    .expect("parse the replicaset create template");
+    let inputs = template
+        .parse_inputs(&[
+            "provider=AWS".to_owned(),
+            "region=US_EAST_1".to_owned(),
+            "instanceSize=M10".to_owned(),
+            "nodeCount=3".to_owned(),
+            "tag=env=prod".to_owned(),
+        ])
+        .expect("parse replicaset inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": { "groupId": "32b6e34b3d91647abb20e7b8" },
+        "request": { "name": "Cluster0", "mongoDBMajorVersion": "8.0" },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render replicaset create request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn renders_create_group_cluster_sharded() {
+    let template = Template::parse(include_str!("../templates/createGroupCluster_sharded.ncl"))
+        .expect("parse the sharded create template");
+    let inputs = template
+        .parse_inputs(&["tag=env=prod".to_owned()])
+        .expect("parse sharded inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": { "groupId": "32b6e34b3d91647abb20e7b8" },
+        "request": { "name": "Cluster0" },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render sharded create request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+// ---------------------------------------------------------------------
+// Projects (tags transform + alerts-settings default)
+
+#[test]
+fn renders_create_group_tags() {
+    let template = Template::parse(include_str!("../templates/createGroup_tags.ncl"))
+        .expect("parse the project create template");
+    let inputs = template
+        .parse_inputs(&["tag=env=prod".to_owned(), "tag=team=backend".to_owned()])
+        .expect("parse project inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": { "orgId": "32b6e34b3d91647abb20e7b8" },
+        "request": { "name": "myProject" },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render project create request");
+
+    insta::assert_json_snapshot!(output);
+}

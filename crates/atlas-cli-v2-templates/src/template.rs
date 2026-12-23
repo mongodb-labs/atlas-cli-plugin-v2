@@ -252,11 +252,15 @@ fn validate_outputs(record: &RecordData, source_name: &str) -> Result<(), ParseE
                 ParseValidationError::MustBeExported(output),
             ));
         }
-        if field
+        // Some operations POST an array of objects (access-list entries), so
+        // the request output may be a record or such an array. Only the shape
+        // is checked here: at spine time the array's items are unevaluated, so
+        // the render-time validation checks they are records.
+        let value_kind_ok = field
             .value
             .as_ref()
-            .is_none_or(|value| value.as_record().is_none())
-        {
+            .is_some_and(|value| value.as_record().is_some() || value.as_array().is_some());
+        if !value_kind_ok {
             return Err(ParseError::validation(
                 source_name,
                 ParseValidationError::MustBeRecord(output),
@@ -627,6 +631,21 @@ mod tests {
             Template::parse(&source),
             Err(ParseError::Validation { .. })
         ));
+    }
+
+    #[test]
+    fn accepts_array_request_output() {
+        let source = r#"
+{
+  operation_id | not_exported = "createAccess",
+  api_version | not_exported = "2023-01-01",
+  input | not_exported = {},
+  url_parameters = {},
+  query_parameters = {},
+  request = [{ ipAddress = "192.168.1.15" }],
+}
+"#;
+        assert!(Template::parse(source).is_ok());
     }
 
     #[test]
