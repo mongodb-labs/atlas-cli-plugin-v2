@@ -1,0 +1,49 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "clusterType": "SHARDED",
+    "configServerManagementMode": "ATLAS_MANAGED",
+    "replicationSpecs": [
+      {
+        "regionConfigs": [
+          {
+            "electableSpecs": {
+              "instanceSize": "M30",
+              "nodeCount": 3
+            },
+            "priority": 7,
+            "providerName": "AWS",
+            "regionName": "US_EAST_1"
+          }
+        ]
+      },
+      {
+        "regionConfigs": [
+          {
+            "electableSpecs": {
+              "instanceSize": "M30",
+              "nodeCount": 3
+            },
+            "priority": 7,
+            "providerName": "AWS",
+            "regionName": "US_EAST_1"
+          }
+        ]
+      }
+    ],
+    "tags": [
+      {
+        "key": "env",
+        "value": "prod"
+      }
+    ]
+  },
+  "url_parameters": {
+    "clusterName": "Cluster0",
+    "groupId": "32b6e34b3d91647abb20e7b8"
+  }
+}
