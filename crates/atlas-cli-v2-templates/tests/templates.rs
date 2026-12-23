@@ -8,13 +8,13 @@ fn template() -> Template {
 }
 
 fn render(raw_inputs: &[&str]) -> Value {
+    render_with_command_input(raw_inputs, None)
+}
+
+fn render_with_command_input(raw_inputs: &[&str], command_input: Option<&Value>) -> Value {
     let template = template();
-    let raw_inputs = raw_inputs
-        .iter()
-        .map(|input| (*input).to_owned())
-        .collect::<Vec<_>>();
-    let inputs = template.parse_inputs(&raw_inputs).unwrap();
-    template.render(&inputs).unwrap()
+    let inputs = template.parse_inputs(raw_inputs).unwrap();
+    template.render(&inputs, command_input).unwrap()
 }
 
 #[test]
@@ -32,35 +32,83 @@ fn key_value_inputs_render_exact_output() {
             "tier=M5".to_owned(),
         ])
         .unwrap();
-    let output = template.render(&inputs).unwrap();
+    let output = template.render(&inputs, None).unwrap();
 
-    assert_eq!(
-        output["url_parameters"],
-        json!({"groupId": "my-special-group"})
-    );
-    assert_eq!(output["query_parameters"], json!({"limit": 42.0}));
-    assert_eq!(
-        output["request"],
-        json!({
-            "example": "example-override",
-            "count": 3.0,
-            "tags": ["a", "b"],
-            "tier": "M5",
-            "backupEnabled": true,
-            "pitEnabled": true,
-        })
-    );
+    insta::assert_json_snapshot!(output);
 }
 
 #[test]
 fn typed_input_applies_defaults_and_optional_fields() {
     let output = render(&["example=example", "groupId=my-special-group"]);
-    assert!(output["query_parameters"].as_object().unwrap().is_empty());
-    assert_eq!(output["request"]["example"], "example");
-    assert_eq!(output["request"]["count"], 1.0);
-    assert_eq!(output["request"]["tags"], json!([]));
-    assert_eq!(output["request"]["tier"], "M2");
-    assert!(output["request"].get("backupEnabled").is_none());
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn command_input_json_reaches_the_request() {
+    let output = render_with_command_input(
+        &["example=example", "groupId=my-special-group"],
+        Some(&json!({ "request": { "priority": "high", "options": { "sparse": true } } })),
+    );
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn command_input_and_typed_inputs_compose_the_request() {
+    let output = render_with_command_input(
+        &["example=example", "groupId=my-special-group"],
+        Some(&json!({ "request": { "db": "sample_airbnb", "collection": "listings" } })),
+    );
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn command_input_overrides_typed_inputs_and_defaults() {
+    // a flag-supplied typed value loses to the command input
+    let output = render_with_command_input(
+        &["example=flag-value", "groupId=g"],
+        Some(&json!({ "request": { "example": "from-command-input" } })),
+    );
+    assert_eq!(output["request"]["example"], "from-command-input");
+    // so does a typed default, with no flag supplied
+    let output = render_with_command_input(
+        &["groupId=g"],
+        Some(&json!({ "request": { "example": "from-command-input" } })),
+    );
+    assert_eq!(output["request"]["example"], "from-command-input");
+    // without command input, the typed value fills the gap
+    let output = render(&["example=flag-value", "groupId=g"]);
+    assert_eq!(output["request"]["example"], "flag-value");
+}
+
+#[test]
+fn rejects_non_object_command_input() {
+    let template = template();
+    let inputs = template.parse_inputs(&["groupId=g"]).unwrap();
+    let error = template.render(&inputs, Some(&json!([1, 2]))).unwrap_err();
+    assert!(matches!(
+        error,
+        atlas_cli_v2_templates::RenderError::InvalidCommandInput { .. }
+    ));
+}
+
+#[test]
+fn null_command_input_reaches_the_template_as_data() {
+    let source = r#"
+let command_input = import "nickelfs://command_input.json" in
+{
+  operation_id | not_exported = "createCluster",
+  api_version | not_exported = "2023-02-01",
+  input | not_exported = {},
+  url_parameters = {},
+  query_parameters = {},
+  request = (if command_input == null then { from = "is-null" } else command_input.request),
+}
+"#;
+    let template = Template::parse(source).unwrap();
+    let no_inputs: [&str; 0] = [];
+    let inputs = template.parse_inputs(&no_inputs).unwrap();
+    let output = template.render(&inputs, Some(&Value::Null)).unwrap();
+    assert_eq!(output["request"]["from"], "is-null");
 }
 
 #[test]

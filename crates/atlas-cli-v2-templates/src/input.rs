@@ -1,7 +1,10 @@
 use nickel_lang_core::{
-    eval::cache::CacheImpl,
-    program::ProgramBuilder,
-    term::{MergePriority, record::Field},
+    identifier::Ident,
+    pretty::ident_quoted,
+    term::{
+        MergePriority,
+        record::{Field, RecordData},
+    },
     typ::{EnumRows, EnumRowsF, Type, TypeF},
 };
 use serde_json::Value;
@@ -58,22 +61,22 @@ pub struct TemplateInput {
     pub(crate) values: serde_json::Map<String, Value>,
 }
 
-pub(crate) fn parse_input_field(
+/// Validates an input field's declaration: its name, doc, and type annotation.
+/// These are pure metadata checks, so they run before any default evaluation
+/// and their diagnostics win over Nickel evaluation errors. Returns the doc
+/// string and the input type.
+///
+/// Field names are validated by Nickel itself: any name reaching this function
+/// already parses as a Nickel record field.
+pub(crate) fn validate_input_declaration(
     source_name: &str,
-    source: &str,
     name: &str,
     field: &Field,
-) -> Result<InputField, ParseError> {
+) -> Result<(String, InputType), ParseError> {
     if name != name.trim() || name.is_empty() {
         return Err(ParseError::validation(
             source_name,
             InputFieldValidationError::InvalidName,
-        ));
-    }
-    if !is_valid_identifier(name) {
-        return Err(ParseError::validation(
-            source_name,
-            InputFieldValidationError::InvalidIdentifier(name.to_owned()),
         ));
     }
     let description = field
@@ -94,7 +97,29 @@ pub(crate) fn parse_input_field(
         )
     })?;
     let value_type = input_type(source_name, &annotation.typ)?;
-    let default = default_value(source_name, source, name, field)?;
+    Ok((description, value_type))
+}
+
+pub(crate) fn parse_input_field(
+    source_name: &str,
+    name: &str,
+    field: &Field,
+    defaults: &serde_json::Map<String, Value>,
+) -> Result<InputField, ParseError> {
+    let (description, value_type) = validate_input_declaration(source_name, name, field)?;
+    let default = if matches!(field.metadata.priority(), MergePriority::Bottom) {
+        if field.value.is_none() {
+            return Err(ParseError::validation(
+                source_name,
+                InputFieldValidationError::MissingDefaultValue(name.to_owned()),
+            ));
+        }
+        // `default_values` evaluated exactly the defaulted fields that reach
+        // this point, so the entry is present.
+        defaults.get(name).cloned()
+    } else {
+        None
+    };
     if let Some(default) = &default
         && !value_type.matches_json(default)
     {
@@ -121,9 +146,12 @@ pub(crate) fn parse_input_value(
     match &field.value_type {
         InputType::String => single_value(raw_values).map(|raw| Value::String(raw.to_owned())),
         InputType::Number => single_value(raw_values).and_then(|raw| {
-            raw.parse::<f64>()
-                .map(Value::from)
-                .map_err(InputValueError::Number)
+            let number = raw.parse::<f64>().map_err(InputValueError::Number)?;
+            if number.is_finite() {
+                Ok(Value::from(number))
+            } else {
+                Err(InputValueError::NotFinite)
+            }
         }),
         InputType::Integer => single_value(raw_values).and_then(|raw| {
             raw.parse::<i64>()
@@ -203,6 +231,9 @@ fn input_type(source_name: &str, typ: &Type) -> Result<InputType, ParseError> {
     }
 }
 
+// `std.number.Integer` is a contract, not a built-in type, and nickel-lang-core
+// does not expose a way to compare against the contract term itself, so the
+// Integer contract is detected by rendering the type.
 fn is_integer_contract(typ: &Type) -> bool {
     let rendered = typ.to_string();
     rendered == "Integer" || rendered.ends_with(".Integer")
@@ -223,26 +254,57 @@ fn enum_values(rows: &EnumRows) -> Vec<String> {
     values
 }
 
-fn default_value(
+/// Serializes the default of every input field that declares one.
+///
+/// The spine evaluation in [`Template::parse`](crate::Template::parse) has
+/// already forced scalar defaults (strings, numbers, booleans, enum tags,
+/// empty arrays) to fully evaluated values, which are read directly. Only
+/// structured defaults (arrays with elements, nested records) stay
+/// unevaluated; those are forced through one probe program, shared by all of
+/// them, built only when such a default exists.
+///
+/// Defaults are evaluated with the command input registered as an empty
+/// record: they must not depend on the command's flags or file content, which
+/// is only known at render time.
+pub(crate) fn default_values(
     source_name: &str,
     source: &str,
-    name: &str,
-    field: &Field,
-) -> Result<Option<Value>, ParseError> {
-    if !matches!(field.metadata.priority(), MergePriority::Bottom) {
-        return Ok(None);
+    record: &RecordData,
+) -> Result<serde_json::Map<String, Value>, ParseError> {
+    let mut defaults = serde_json::Map::new();
+    let mut unevaluated = Vec::new();
+    for (name, field) in &record.fields {
+        let Some(value) = field.value.as_ref() else {
+            continue;
+        };
+        if !matches!(field.metadata.priority(), MergePriority::Bottom) {
+            continue;
+        }
+        match serde_json::to_value(value) {
+            Ok(serialized) => {
+                defaults.insert(name.label().to_owned(), serialized);
+            }
+            Err(_) => unevaluated.push(name.label()),
+        }
     }
-    if field.value.is_none() {
-        return Err(ParseError::validation(
-            source_name,
-            InputFieldValidationError::MissingDefaultValue(name.to_owned()),
-        ));
+    if unevaluated.is_empty() {
+        return Ok(defaults);
     }
-    let probe = format!("(({source}).input).{name}");
-    let mut program = ProgramBuilder::new()
-        .add_source_string(probe, source_name)
-        .build::<CacheImpl>()
-        .map_err(ParseError::Build)?;
+    // Structured defaults need full evaluation, which the spine does not do;
+    // the probe re-evaluates the source once for all of them. Field names are
+    // rendered with Nickel's own ident_quoted, which quotes and escapes as the
+    // parser requires, so any name Nickel accepts is safe to interpolate.
+    let fields = unevaluated
+        .iter()
+        .map(|name| {
+            let quoted = ident_quoted(Ident::new(name));
+            format!("{quoted} = (({source}).input).{quoted}")
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let probe = format!("{{ {fields} }}");
+    let mut program =
+        crate::runtime::template_program(&probe, source_name).map_err(ParseError::Build)?;
     let value = match program.eval_full_for_export() {
         Ok(value) => value,
         Err(error) => {
@@ -252,79 +314,17 @@ fn default_value(
             });
         }
     };
-    serde_json::to_value(value)
-        .map(Some)
-        .map_err(|error| ParseError::Json {
+    let value = serde_json::to_value(value).map_err(|error| ParseError::Json {
+        operation_id: source_name.to_owned(),
+        source: error,
+    })?;
+    let probed: serde_json::Map<String, Value> =
+        serde_json::from_value(value).map_err(|error| ParseError::Json {
             operation_id: source_name.to_owned(),
             source: error,
-        })
-}
-
-fn is_valid_identifier(value: &str) -> bool {
-    let mut chars = value.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    if !(first == '_' || first.is_ascii_alphabetic()) {
-        return false;
-    }
-    if !chars.all(|character| character == '_' || character.is_ascii_alphanumeric()) {
-        return false;
-    }
-    !matches!(
-        value,
-        "as" | "break"
-            | "const"
-            | "continue"
-            | "crate"
-            | "else"
-            | "enum"
-            | "extern"
-            | "false"
-            | "fn"
-            | "for"
-            | "if"
-            | "impl"
-            | "in"
-            | "let"
-            | "loop"
-            | "match"
-            | "mod"
-            | "move"
-            | "mut"
-            | "pub"
-            | "ref"
-            | "return"
-            | "self"
-            | "Self"
-            | "static"
-            | "struct"
-            | "super"
-            | "trait"
-            | "true"
-            | "type"
-            | "unsafe"
-            | "use"
-            | "where"
-            | "while"
-            | "async"
-            | "await"
-            | "dyn"
-            | "abstract"
-            | "become"
-            | "box"
-            | "do"
-            | "final"
-            | "macro"
-            | "override"
-            | "priv"
-            | "typeof"
-            | "unsized"
-            | "virtual"
-            | "yield"
-            | "try"
-            | "gen"
-    )
+        })?;
+    defaults.extend(probed);
+    Ok(defaults)
 }
 
 #[cfg(test)]
@@ -353,16 +353,6 @@ mod tests {
         assert!(!InputType::Integer.matches_json(&serde_json::json!(1.5)));
         assert!(!InputType::StringArray.matches_json(&serde_json::json!([1])));
         assert!(!InputType::Enum(vec!["A".into()]).matches_json(&serde_json::json!("B")));
-    }
-
-    #[test]
-    fn validates_identifier_edges() {
-        assert!(is_valid_identifier("value"));
-        assert!(is_valid_identifier("_value"));
-        assert!(!is_valid_identifier(""));
-        assert!(!is_valid_identifier("1value"));
-        assert!(!is_valid_identifier("value-name"));
-        assert!(!is_valid_identifier("type"));
     }
 
     #[test]

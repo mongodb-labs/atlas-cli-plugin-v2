@@ -1,7 +1,6 @@
 use std::fmt;
 
 use nickel_lang_core::{
-    deserialize::RustDeserializationError,
     error::{
         Error as NickelCoreError,
         report::{ColorOpt, report_as_str},
@@ -10,7 +9,8 @@ use nickel_lang_core::{
     program::BuilderError,
 };
 
-/// A Nickel error returned while parsing template metadata.
+/// A Nickel error returned while parsing or rendering a template, formatted as
+/// a diagnostic pointing into the template source.
 #[derive(Debug)]
 pub struct NickelProgramError {
     error: NickelCoreError,
@@ -112,12 +112,9 @@ pub enum ParseValidationError {
 /// A violation of the metadata contract for one input field.
 #[derive(Debug, thiserror::Error)]
 pub enum InputFieldValidationError {
-    /// Input field names must be valid, trimmed Nickel identifiers.
+    /// Input field names must be non-empty and trimmed.
     #[error("input field names must be non-empty and trimmed")]
     InvalidName,
-    /// The field name is not a valid Nickel identifier.
-    #[error("input field `{0}` is not a valid Nickel identifier")]
-    InvalidIdentifier(String),
     /// The field needs documentation for CLI help output.
     #[error("input field `{0}` needs a doc string")]
     MissingDoc(String),
@@ -147,6 +144,10 @@ pub enum InputValueError {
     /// The value is not a valid number.
     #[error("not a number")]
     Number(#[source] std::num::ParseFloatError),
+    /// The value parses as a number but is NaN or infinity, which JSON cannot
+    /// carry; they would silently become `null` in the rendered request.
+    #[error("not a finite number")]
+    NotFinite,
     /// The value is not a valid integer.
     #[error("not an integer")]
     Integer(#[source] std::num::ParseIntError),
@@ -222,15 +223,6 @@ pub enum RenderError {
         #[source]
         source: serde_json::Error,
     },
-    /// The Nickel result could not be converted to JSON.
-    #[error("failed to deserialize output for `{operation_id}`")]
-    Deserialization {
-        /// Operation ID used in diagnostics.
-        operation_id: String,
-        /// The original Nickel deserialization error.
-        #[source]
-        source: RustDeserializationError,
-    },
     /// A required output field is not an object.
     #[error("template `{operation_id}` output `{field}` must be an object")]
     InvalidOutput {
@@ -238,5 +230,12 @@ pub enum RenderError {
         operation_id: String,
         /// Output field name.
         field: &'static str,
+    },
+    /// The command input is not a JSON object, so it cannot carry the
+    /// canonical sections.
+    #[error("command input for `{operation_id}` must be a JSON object")]
+    InvalidCommandInput {
+        /// Operation ID used in diagnostics.
+        operation_id: String,
     },
 }

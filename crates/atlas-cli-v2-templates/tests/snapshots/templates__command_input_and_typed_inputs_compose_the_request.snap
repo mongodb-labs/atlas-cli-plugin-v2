@@ -1,0 +1,18 @@
+---
+source: crates/atlas-cli-v2-templates/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "collection": "listings",
+    "count": 1,
+    "db": "sample_airbnb",
+    "example": "example",
+    "tags": [],
+    "tier": "M2"
+  },
+  "url_parameters": {
+    "groupId": "my-special-group"
+  }
+}

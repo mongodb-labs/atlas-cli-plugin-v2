@@ -1,0 +1,16 @@
+---
+source: crates/atlas-cli-v2-templates/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "count": 1,
+    "example": "example",
+    "tags": [],
+    "tier": "M2"
+  },
+  "url_parameters": {
+    "groupId": "my-special-group"
+  }
+}

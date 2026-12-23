@@ -1,15 +1,14 @@
 use std::collections::{BTreeSet, HashMap};
 
-use nickel_lang_core::{
-    eval::{cache::CacheImpl, value::Container},
-    program::ProgramBuilder,
-};
+use nickel_lang_core::{eval::value::Container, term::record::RecordData};
 use serde_json::Value;
 
 use crate::{
     InputError, InputField, NickelProgramError, ParseError, ParseValidationError, RenderError,
     TemplateInput,
-    input::{InputType, parse_input_field, parse_input_value},
+    input::{
+        InputType, default_values, parse_input_field, parse_input_value, validate_input_declaration,
+    },
 };
 
 /// A parsed Nickel request template.
@@ -18,6 +17,7 @@ pub struct Template {
     operation_id: String,
     api_version: String,
     input: Vec<InputField>,
+    uses_command_input: bool,
     source: String,
 }
 
@@ -38,12 +38,21 @@ impl Template {
         &self.input
     }
 
+    /// Whether the template imports `nickelfs://command_input.json` and so
+    /// consumes the JSON collected from the command's flags and file.
+    ///
+    /// Determined by a literal scan of the source: importing requires the exact
+    /// URL, so this never misses an import; a comment mentioning the URL also
+    /// counts, which only means command input is offered when it may be unused.
+    #[must_use]
+    pub fn uses_command_input(&self) -> bool {
+        self.uses_command_input
+    }
+
     pub fn parse(source: &str) -> Result<Self, ParseError> {
         let source_name = "<unknown>";
-        let mut program = ProgramBuilder::new()
-            .add_source_string(source, source_name)
-            .build::<CacheImpl>()
-            .map_err(ParseError::Build)?;
+        let mut program =
+            crate::runtime::template_program(source, source_name).map_err(ParseError::Build)?;
         let value = match program.eval_record_spine() {
             Ok(value) => value,
             Err(error) => {
@@ -68,7 +77,7 @@ impl Template {
             source_name,
             "operation_id",
         )?;
-        let source_name = operation_id.as_str();
+        let operation_name = operation_id.as_str();
         if !operation_id
             .chars()
             .all(|character| character.is_ascii_alphanumeric())
@@ -78,21 +87,21 @@ impl Template {
                 .is_some_and(|character| character.is_ascii_alphabetic())
         {
             return Err(ParseError::validation(
-                source_name,
+                operation_name,
                 ParseValidationError::InvalidOperationId,
             ));
         }
         let api_version = required_string(
             record.fields.get(&ident("api_version")),
-            source_name,
+            operation_name,
             "api_version",
         )?;
         let input_field = record.fields.get(&ident("input")).ok_or_else(|| {
-            ParseError::validation(source_name, ParseValidationError::MissingField("input"))
+            ParseError::validation(operation_name, ParseValidationError::MissingField("input"))
         })?;
         if !input_field.metadata.not_exported() {
             return Err(ParseError::validation(
-                source_name,
+                operation_name,
                 ParseValidationError::NotExported("input"),
             ));
         }
@@ -102,17 +111,27 @@ impl Template {
             .as_ref()
             .and_then(|value| value.as_record())
             .ok_or_else(|| {
-                ParseError::validation(source_name, ParseValidationError::MustBeRecord("input"))
+                ParseError::validation(operation_name, ParseValidationError::MustBeRecord("input"))
             })?;
         let mut inputs = Vec::new();
         if let Container::Alloc(input_record) = input_value {
+            // Declaration checks are pure metadata inspections, so they report
+            // before the defaults probe can preempt them. (Scalar defaults are
+            // already evaluated by the spine at this point, so an eval error in
+            // one of those surfaces before these checks.)
+            for (field_name, field) in &input_record.fields {
+                validate_input_declaration(operation_name, field_name.label(), field)?;
+            }
+            // Scalar defaults are already evaluated by the spine and read
+            // directly; only structured defaults pay the probe program.
+            let defaults = default_values(operation_name, source, input_record)?;
             inputs.reserve(input_record.fields.len());
             for (field_name, field) in &input_record.fields {
                 inputs.push(parse_input_field(
-                    source_name,
-                    source,
+                    operation_name,
                     field_name.label(),
                     field,
+                    &defaults,
                 )?);
             }
         }
@@ -121,38 +140,19 @@ impl Template {
         for input in &inputs {
             if !names.insert(&input.name) {
                 return Err(ParseError::validation(
-                    source_name,
+                    operation_name,
                     ParseValidationError::DuplicateInputField(input.name.clone()),
                 ));
             }
         }
 
-        for output in ["url_parameters", "query_parameters", "request"] {
-            let field = record.fields.get(&ident(output)).ok_or_else(|| {
-                ParseError::validation(source_name, ParseValidationError::MissingField(output))
-            })?;
-            if field.metadata.not_exported() {
-                return Err(ParseError::validation(
-                    source_name,
-                    ParseValidationError::MustBeExported(output),
-                ));
-            }
-            if field
-                .value
-                .as_ref()
-                .is_none_or(|value| value.as_record().is_none())
-            {
-                return Err(ParseError::validation(
-                    source_name,
-                    ParseValidationError::MustBeRecord(output),
-                ));
-            }
-        }
+        validate_outputs(record, operation_name)?;
 
         Ok(Self {
             operation_id,
             api_version,
             input: inputs,
+            uses_command_input: source.contains(crate::runtime::COMMAND_INPUT_URL),
             source: source.to_owned(),
         })
     }
@@ -163,19 +163,19 @@ impl Template {
     /// to an `Array String` field in occurrence order; scalar fields require exactly one
     /// value. Missing fields use their defaults, and optional fields without defaults are
     /// omitted. Unknown keys and scalar keys supplied multiple times are rejected.
-    pub fn parse_inputs(&self, inputs: &[String]) -> Result<TemplateInput, InputError> {
+    pub fn parse_inputs(&self, inputs: &[impl AsRef<str>]) -> Result<TemplateInput, InputError> {
         let mut raw_values: HashMap<&str, Vec<&str>> = HashMap::new();
-        for input in inputs {
+        for input in inputs.iter().map(AsRef::as_ref) {
             let Some((name, value)) = input.split_once('=') else {
                 return Err(InputError::InvalidPair {
                     operation_id: self.operation_id.clone(),
-                    input: input.clone(),
+                    input: input.to_owned(),
                 });
             };
             if name.is_empty() {
                 return Err(InputError::InvalidPair {
                     operation_id: self.operation_id.clone(),
-                    input: input.clone(),
+                    input: input.to_owned(),
                 });
             }
             if !self.input.iter().any(|field| field.name == name) {
@@ -209,8 +209,21 @@ impl Template {
         Ok(TemplateInput { values })
     }
 
-    /// Renders the template with typed values returned by [`Template::parse_inputs`].
-    pub fn render(&self, input: &TemplateInput) -> Result<Value, RenderError> {
+    /// Renders the template with typed values returned by [`Template::parse_inputs`]
+    /// and the JSON collected from the command's flags and file.
+    ///
+    /// The JSON is registered as the `nickelfs://command_input.json` virtual file,
+    /// which templates import directly. Pass `None` when the command collected
+    /// nothing; it is registered as the empty canonical sections, so templates
+    /// can merge `command_input` without guards. A supplied value keeps its
+    /// content verbatim - including JSON null, which is data, not the absence
+    /// of it - gaining only its missing sections; any other non-object is
+    /// rejected.
+    pub fn render(
+        &self,
+        input: &TemplateInput,
+        command_input: Option<&Value>,
+    ) -> Result<Value, RenderError> {
         let enum_fields = self
             .input
             .iter()
@@ -222,8 +235,35 @@ impl Template {
             &self.source,
             &enum_fields,
             &input.values,
+            command_input,
         )
     }
+}
+
+/// Validates that every output field is present, exported, and a record.
+fn validate_outputs(record: &RecordData, source_name: &str) -> Result<(), ParseError> {
+    for output in ["url_parameters", "query_parameters", "request"] {
+        let field = record.fields.get(&ident(output)).ok_or_else(|| {
+            ParseError::validation(source_name, ParseValidationError::MissingField(output))
+        })?;
+        if field.metadata.not_exported() {
+            return Err(ParseError::validation(
+                source_name,
+                ParseValidationError::MustBeExported(output),
+            ));
+        }
+        if field
+            .value
+            .as_ref()
+            .is_none_or(|value| value.as_record().is_none())
+        {
+            return Err(ParseError::validation(
+                source_name,
+                ParseValidationError::MustBeRecord(output),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn required_string(
@@ -257,18 +297,28 @@ fn ident(name: &str) -> nickel_lang_core::identifier::LocIdent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::InputFieldValidationError;
 
     const VALID: &str = include_str!("../tests/fixtures/valid.ncl");
     const MINIMAL: &str = include_str!("../tests/fixtures/minimal.ncl");
 
+    /// Replaces `from` with `to` in `source`, asserting the pattern exists so a
+    /// fixture edit cannot silently turn a mutation into a no-op.
+    fn replacing(source: &str, from: &str, to: &str) -> String {
+        assert!(source.contains(from), "fixture no longer contains `{from}`");
+        source.replace(from, to)
+    }
+
     fn with_input(field: &str) -> String {
-        MINIMAL.replace(
+        replacing(
+            MINIMAL,
             "  input | not_exported = {},",
             &format!("  input | not_exported = {{ {field} }},"),
         )
     }
 
     fn without_line(source: &str, line: &str) -> String {
+        assert!(source.contains(line), "fixture no longer contains `{line}`");
         source
             .lines()
             .filter(|current| *current != line)
@@ -299,6 +349,16 @@ mod tests {
     }
 
     #[test]
+    fn reports_whether_the_template_uses_command_input() {
+        // the example fixture imports the command input
+        let template = Template::parse(EXAMPLE).unwrap();
+        assert!(template.uses_command_input());
+        // the minimal fixture does not
+        let template = Template::parse(MINIMAL).unwrap();
+        assert!(!template.uses_command_input());
+    }
+
+    #[test]
     fn rejects_malformed_template() {
         assert!(matches!(
             Template::parse("{"),
@@ -319,7 +379,7 @@ mod tests {
 
     #[test]
     fn rejects_template_evaluation_failure() {
-        let source = MINIMAL.replace("\"createCluster\"", "1 + \"bad\"");
+        let source = replacing(MINIMAL, "\"createCluster\"", "1 + \"bad\"");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Nickel { .. })
@@ -348,6 +408,10 @@ mod tests {
 
     #[test]
     fn rejects_missing_operation_id_with_windows_line_endings() {
+        // Normalize to LF before converting to CRLF: on Windows checkouts the
+        // fixture already has CRLF endings, and converting those again would
+        // produce `\r\r\n`, whose lines `without_line` cannot match. The
+        // normalization step is load-bearing, not redundant.
         let source = MINIMAL.replace("\r\n", "\n").replace('\n', "\r\n");
         let source = without_line(
             &source,
@@ -361,7 +425,7 @@ mod tests {
 
     #[test]
     fn rejects_non_string_operation_id() {
-        let source = MINIMAL.replace("\"createCluster\"", "1");
+        let source = replacing(MINIMAL, "\"createCluster\"", "1");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -370,7 +434,7 @@ mod tests {
 
     #[test]
     fn rejects_unexported_operation_id() {
-        let source = MINIMAL.replace("operation_id | not_exported", "operation_id");
+        let source = replacing(MINIMAL, "operation_id | not_exported", "operation_id");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -379,7 +443,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_operation_id() {
-        let source = MINIMAL.replace("createCluster", "get_cluster");
+        let source = replacing(MINIMAL, "createCluster", "get_cluster");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -388,7 +452,7 @@ mod tests {
 
     #[test]
     fn rejects_unexported_api_version() {
-        let source = MINIMAL.replace("api_version | not_exported", "api_version");
+        let source = replacing(MINIMAL, "api_version | not_exported", "api_version");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -415,7 +479,7 @@ mod tests {
 
     #[test]
     fn rejects_unexported_input() {
-        let source = MINIMAL.replace("input | not_exported", "input");
+        let source = replacing(MINIMAL, "input | not_exported", "input");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -424,7 +488,8 @@ mod tests {
 
     #[test]
     fn rejects_non_record_input() {
-        let source = MINIMAL.replace(
+        let source = replacing(
+            MINIMAL,
             "  input | not_exported = {},",
             "  input | not_exported = 1,",
         );
@@ -435,12 +500,32 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_input_identifier() {
+    fn accepts_quoted_field_names() {
+        // Nickel validates field names; anything it parses, including quoted
+        // names, is accepted and usable as a template parameter.
         let source = with_input("\"foo-bar\" | String | doc \"foo\"");
-        assert!(matches!(
-            Template::parse(&source),
-            Err(ParseError::Validation { .. })
-        ));
+        let template = Template::parse(&source).unwrap();
+        assert_eq!(template.input()[0].name, "foo-bar");
+        let inputs = template.parse_inputs(&["foo-bar=bar"]).unwrap();
+        assert!(template.render(&inputs, None).is_ok());
+    }
+
+    #[test]
+    fn probe_handles_field_names_that_need_escaping() {
+        // Structured defaults go through a probe that interpolates field names
+        // into Nickel source; a name with a quote, a backslash, or one that is
+        // a Nickel keyword must round-trip through that interpolation.
+        for name in ["\"a\\\"b\"", "\"if\"", "\"\\\"\""] {
+            let source = with_input(&format!(
+                "{name} | Array String | doc \"x\" | default = [\"a\"]"
+            ));
+            let template = Template::parse(&source).unwrap();
+            assert!(
+                template.input()[0].default.is_some(),
+                "default for {name} should be probed"
+            );
+            assert_eq!(template.input()[0].default, Some(serde_json::json!(["a"])));
+        }
     }
 
     #[test]
@@ -472,7 +557,7 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_annotation() {
-        let source = VALID.replace("Array String", "Array Number");
+        let source = replacing(VALID, "Array String", "Array Number");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -493,7 +578,12 @@ mod tests {
         let source = with_input("foo | String | doc \"foo\" | default = { a = 1 }");
         assert!(matches!(
             Template::parse(&source),
-            Err(ParseError::Nickel { .. })
+            Err(ParseError::Validation {
+                source: ParseValidationError::InputField(
+                    InputFieldValidationError::DefaultTypeMismatch(_)
+                ),
+                ..
+            })
         ));
     }
 
@@ -532,7 +622,7 @@ mod tests {
 
     #[test]
     fn rejects_unexported_output() {
-        let source = MINIMAL.replace("  request = {},", "  request | not_exported = {},");
+        let source = replacing(MINIMAL, "  request = {},", "  request | not_exported = {},");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -541,7 +631,7 @@ mod tests {
 
     #[test]
     fn rejects_non_record_output() {
-        let source = MINIMAL.replace("  request = {},", "  request = 1,");
+        let source = replacing(MINIMAL, "  request = {},", "  request = 1,");
         assert!(matches!(
             Template::parse(&source),
             Err(ParseError::Validation { .. })
@@ -562,8 +652,16 @@ mod tests {
     }
 
     fn render(template: &Template, inputs: &[(&str, &str)]) -> Result<Value, RenderError> {
+        render_with_command_input(template, inputs, None)
+    }
+
+    fn render_with_command_input(
+        template: &Template,
+        inputs: &[(&str, &str)],
+        command_input: Option<&Value>,
+    ) -> Result<Value, RenderError> {
         let inputs = parse(template, inputs).unwrap();
-        template.render(&inputs)
+        template.render(&inputs, command_input)
     }
 
     #[test]
@@ -575,6 +673,67 @@ mod tests {
         assert_eq!(output["request"]["count"], 1.0);
         assert_eq!(output["request"]["tags"], serde_json::json!([]));
         assert_eq!(output["request"]["tier"], "M2");
+    }
+
+    #[test]
+    fn renders_command_input_json() {
+        let source = r#"
+let command_input = import "nickelfs://command_input.json" in
+{
+  operation_id | not_exported = "createCluster",
+  api_version | not_exported = "2023-02-01",
+  input | not_exported = {
+    example | String | doc "a parameter used as an example" | default = "sensible-default",
+  },
+  url_parameters = {},
+  query_parameters = {},
+  request = command_input.request & { example | default = input.example },
+}
+"#;
+        let template = Template::parse(source).unwrap();
+        let command_input = serde_json::json!({
+            "request": { "priority": "high", "options": { "sparse": true } }
+        });
+        let output = render_with_command_input(&template, &[], Some(&command_input)).unwrap();
+        assert_eq!(output["request"]["example"], "sensible-default");
+        assert_eq!(output["request"]["priority"], "high");
+        assert_eq!(output["request"]["options"]["sparse"], true);
+    }
+
+    #[test]
+    fn renders_command_input_placeholder_when_not_provided() {
+        let source = r#"
+let command_input = import "nickelfs://command_input.json" in
+{
+  operation_id | not_exported = "createCluster",
+  api_version | not_exported = "2023-02-01",
+  input | not_exported = {
+    example | String | doc "a parameter used as an example" | default = "sensible-default",
+  },
+  url_parameters = {},
+  query_parameters = {},
+  request = command_input.request & { example | default = input.example },
+}
+"#;
+        let template = Template::parse(source).unwrap();
+        let output = render_with_command_input(&template, &[], None).unwrap();
+        assert_eq!(
+            output["request"],
+            serde_json::json!({ "example": "sensible-default" })
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_nickelfs_imports() {
+        let source = replacing(
+            MINIMAL,
+            "{",
+            r#"let leak = import "nickelfs://input.json" in {"#,
+        );
+        assert!(matches!(
+            Template::parse(&source),
+            Err(ParseError::Nickel { .. })
+        ));
     }
 
     #[test]
@@ -667,6 +826,20 @@ mod tests {
             parse(&template, &[("groupId", "group"), ("tier", "M42")]),
             Err(InputError::InvalidInput { .. })
         ));
+    }
+
+    #[test]
+    fn rejects_non_finite_numbers() {
+        let template = Template::parse(EXAMPLE).unwrap();
+        for bad in ["nan", "NaN", "inf", "-inf", "infinity"] {
+            assert!(
+                matches!(
+                    parse(&template, &[("groupId", "g"), ("limit", bad)]),
+                    Err(InputError::InvalidInput { .. })
+                ),
+                "limit={bad} should not parse"
+            );
+        }
     }
 
     #[test]
