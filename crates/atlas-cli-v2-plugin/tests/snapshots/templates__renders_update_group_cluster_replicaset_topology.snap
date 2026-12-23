@@ -13,9 +13,9 @@ expression: output
           {
             "electableSpecs": {
               "instanceSize": "M30",
-              "nodeCount": 5.0
+              "nodeCount": 5
             },
-            "priority": 7.0,
+            "priority": 7,
             "providerName": "GCP",
             "regionName": "EASTERN_US"
           }
