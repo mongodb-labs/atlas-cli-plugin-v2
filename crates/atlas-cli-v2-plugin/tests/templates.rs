@@ -340,7 +340,7 @@ fn renders_backup_schedule_with_policy_items() {
     // Typed parameters carry the policy transform; scalar schedule settings
     // (reference times, restore window, export) ride the command input.
     let template = Template::parse(include_str!(
-        "../templates/updateGroupClusterBackupSchedule_default.ncl"
+        "../templates/updateGroupClusterBackupSchedule_policy.ncl"
     ))
     .expect("parse the backup schedule template");
     let inputs = template
@@ -372,7 +372,7 @@ fn renders_backup_schedule_without_policy_items() {
     // Without policy flags the request carries no policies key; the API
     // rejects a schedule update without policies.
     let template = Template::parse(include_str!(
-        "../templates/updateGroupClusterBackupSchedule_default.ncl"
+        "../templates/updateGroupClusterBackupSchedule_policy.ncl"
     ))
     .expect("parse the backup schedule template");
     let no_inputs: [&str; 0] = [];
@@ -396,7 +396,7 @@ fn renders_backup_schedule_without_policy_items() {
 #[test]
 fn rejects_policy_items_in_the_wrong_format() {
     let template = Template::parse(include_str!(
-        "../templates/updateGroupClusterBackupSchedule_default.ncl"
+        "../templates/updateGroupClusterBackupSchedule_policy.ncl"
     ))
     .expect("parse the backup schedule template");
     for bad in [
