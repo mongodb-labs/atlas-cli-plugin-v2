@@ -8,10 +8,15 @@ repository.workspace = true
 
 [dependencies]
 atlas-cli-v2-models = { path = "../atlas-cli-v2-models" }
+heck.workspace = true
 nutype.workspace = true
 schemars.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+insta = "1.43"
+openapiv3-resolve.workspace = true
 rstest = "0.29.1"
+serde = "1.0.229"
+serde-saphyr = "3.1.0"
 

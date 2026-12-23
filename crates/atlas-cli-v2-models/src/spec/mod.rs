@@ -5,9 +5,9 @@ use crate::http_verb::{Verb, VerbParseError};
 use crate::operation_id::OperationId;
 use openapiv3_resolve::openapiv3::OpenAPI;
 use openapiv3_resolve::{ResolveError, ResolveWithOpenAPI, ResolvedOpenAPI};
-use operation::{Operation, OperationTryNewError, SourceOperation};
+use operation::{OperationTryNewError, SourceOperation};
 
-pub use operation::{Headers, Parameter, ParameterizedPath, Part, Suffix};
+pub use operation::{Headers, Operation, OperationVersion, ParameterizedPath};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;

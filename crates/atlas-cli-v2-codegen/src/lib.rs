@@ -26,4 +26,12 @@
     )
 )]
 
+mod command_name;
+mod config;
+mod from_hierarchy;
 pub mod ir;
+mod operation_ids;
+#[cfg(test)]
+mod test_support;
+
+pub use config::Config;

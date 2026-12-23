@@ -156,9 +156,14 @@ name = "atlas-cli-v2-codegen"
 version = "0.0.2"
 dependencies = [
  "atlas-cli-v2-models",
+ "heck 0.5.0",
+ "insta",
  "nutype",
+ "openapiv3-resolve",
  "rstest",
  "schemars",
+ "serde",
+ "serde-saphyr 3.1.0",
  "thiserror",
 ]
 

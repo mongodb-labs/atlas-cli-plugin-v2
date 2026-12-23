@@ -1,0 +1,610 @@
+---
+source: crates/atlas-cli-v2-codegen/tests/cli.rs
+expression: cli
+---
+Cli {
+    spec_sha: GitSha(
+        "e50dfbb28f9a661ee0ae04580a535da6575ab817",
+    ),
+    groups: {
+        CommandName(
+            "clusters",
+        ): Group {
+            description: NonEmptyString(
+                "Manage clusters.",
+            ),
+            main_entity: Some(
+                CommandName(
+                    "cluster",
+                ),
+            ),
+            entities: {
+                CommandName(
+                    "cluster",
+                ): Entity {
+                    description: NonEmptyString(
+                        "Manage one cluster.",
+                    ),
+                    crud: Crud {
+                        create: Some(
+                            Operation {
+                                id: OperationId {
+                                    verb: Verb(
+                                        "create",
+                                    ),
+                                    nouns: [
+                                        Noun(
+                                            "Group",
+                                        ),
+                                        Noun(
+                                            "Cluster",
+                                        ),
+                                    ],
+                                },
+                                description: NonEmptyString(
+                                    "Runs createGroupCluster.",
+                                ),
+                                method: Post,
+                                path: ParameterizedPath {
+                                    parts: [
+                                        Const(
+                                            NonEmptyString(
+                                                "api",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "atlas",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "v2",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "groups",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                description: NonEmptyString(
+                                                    "The groupId.",
+                                                ),
+                                                name: NonEmptyString(
+                                                    "groupId",
+                                                ),
+                                                required: true,
+                                            },
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "clusters",
+                                            ),
+                                        ),
+                                    ],
+                                    suffix: None,
+                                    query_parameters: [],
+                                },
+                                headers: Headers {
+                                    parameters: {},
+                                },
+                                versions: OperationVersions(
+                                    {
+                                        Stable(
+                                            VersionDate {
+                                                year: Year(
+                                                    2024,
+                                                ),
+                                                month: Month(
+                                                    10,
+                                                ),
+                                                day: Day(
+                                                    23,
+                                                ),
+                                            },
+                                        ): OperationChild {
+                                            request: Some(
+                                                Body {
+                                                    schema: Schema(
+                                                        Object {
+                                                            "properties": Object {
+                                                                "name": Object {
+                                                                    "type": String("string"),
+                                                                },
+                                                            },
+                                                            "type": String("object"),
+                                                        },
+                                                    ),
+                                                    flags: [],
+                                                },
+                                            ),
+                                            responses: {
+                                                Json: Some(
+                                                    Schema(
+                                                        Object {
+                                                            "properties": Object {
+                                                                "name": Object {
+                                                                    "type": String("string"),
+                                                                },
+                                                            },
+                                                            "type": String("object"),
+                                                        },
+                                                    ),
+                                                ),
+                                            },
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                        delete: Some(
+                            Operation {
+                                id: OperationId {
+                                    verb: Verb(
+                                        "delete",
+                                    ),
+                                    nouns: [
+                                        Noun(
+                                            "Group",
+                                        ),
+                                        Noun(
+                                            "Cluster",
+                                        ),
+                                    ],
+                                },
+                                description: NonEmptyString(
+                                    "Runs deleteGroupCluster.",
+                                ),
+                                method: Delete,
+                                path: ParameterizedPath {
+                                    parts: [
+                                        Const(
+                                            NonEmptyString(
+                                                "api",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "atlas",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "v2",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "groups",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                description: NonEmptyString(
+                                                    "The groupId.",
+                                                ),
+                                                name: NonEmptyString(
+                                                    "groupId",
+                                                ),
+                                                required: true,
+                                            },
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "clusters",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                description: NonEmptyString(
+                                                    "The clusterName.",
+                                                ),
+                                                name: NonEmptyString(
+                                                    "clusterName",
+                                                ),
+                                                required: true,
+                                            },
+                                        ),
+                                    ],
+                                    suffix: None,
+                                    query_parameters: [],
+                                },
+                                headers: Headers {
+                                    parameters: {},
+                                },
+                                versions: OperationVersions(
+                                    {
+                                        Stable(
+                                            VersionDate {
+                                                year: Year(
+                                                    2024,
+                                                ),
+                                                month: Month(
+                                                    10,
+                                                ),
+                                                day: Day(
+                                                    23,
+                                                ),
+                                            },
+                                        ): OperationChild {
+                                            request: None,
+                                            responses: {
+                                                Json: None,
+                                            },
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                        list: None,
+                        read: Some(
+                            Operation {
+                                id: OperationId {
+                                    verb: Verb(
+                                        "get",
+                                    ),
+                                    nouns: [
+                                        Noun(
+                                            "Group",
+                                        ),
+                                        Noun(
+                                            "Cluster",
+                                        ),
+                                    ],
+                                },
+                                description: NonEmptyString(
+                                    "Runs getGroupCluster.",
+                                ),
+                                method: Get,
+                                path: ParameterizedPath {
+                                    parts: [
+                                        Const(
+                                            NonEmptyString(
+                                                "api",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "atlas",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "v2",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "groups",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                description: NonEmptyString(
+                                                    "The groupId.",
+                                                ),
+                                                name: NonEmptyString(
+                                                    "groupId",
+                                                ),
+                                                required: true,
+                                            },
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "clusters",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                description: NonEmptyString(
+                                                    "The clusterName.",
+                                                ),
+                                                name: NonEmptyString(
+                                                    "clusterName",
+                                                ),
+                                                required: true,
+                                            },
+                                        ),
+                                    ],
+                                    suffix: None,
+                                    query_parameters: [],
+                                },
+                                headers: Headers {
+                                    parameters: {},
+                                },
+                                versions: OperationVersions(
+                                    {
+                                        Stable(
+                                            VersionDate {
+                                                year: Year(
+                                                    2024,
+                                                ),
+                                                month: Month(
+                                                    10,
+                                                ),
+                                                day: Day(
+                                                    23,
+                                                ),
+                                            },
+                                        ): OperationChild {
+                                            request: None,
+                                            responses: {
+                                                Json: Some(
+                                                    Schema(
+                                                        Object {
+                                                            "properties": Object {
+                                                                "name": Object {
+                                                                    "type": String("string"),
+                                                                },
+                                                            },
+                                                            "type": String("object"),
+                                                        },
+                                                    ),
+                                                ),
+                                            },
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                        update: None,
+                    },
+                    actions: {
+                        CommandName(
+                            "get-status",
+                        ): Operation {
+                            id: OperationId {
+                                verb: Verb(
+                                    "get",
+                                ),
+                                nouns: [
+                                    Noun(
+                                        "Group",
+                                    ),
+                                    Noun(
+                                        "Cluster",
+                                    ),
+                                    Noun(
+                                        "Status",
+                                    ),
+                                ],
+                            },
+                            description: NonEmptyString(
+                                "Runs getGroupClusterStatus.",
+                            ),
+                            method: Get,
+                            path: ParameterizedPath {
+                                parts: [
+                                    Const(
+                                        NonEmptyString(
+                                            "api",
+                                        ),
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "atlas",
+                                        ),
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "v2",
+                                        ),
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "groups",
+                                        ),
+                                    ),
+                                    Parameter(
+                                        Parameter {
+                                            description: NonEmptyString(
+                                                "The groupId.",
+                                            ),
+                                            name: NonEmptyString(
+                                                "groupId",
+                                            ),
+                                            required: true,
+                                        },
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "clusters",
+                                        ),
+                                    ),
+                                    Parameter(
+                                        Parameter {
+                                            description: NonEmptyString(
+                                                "The clusterName.",
+                                            ),
+                                            name: NonEmptyString(
+                                                "clusterName",
+                                            ),
+                                            required: true,
+                                        },
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "status",
+                                        ),
+                                    ),
+                                ],
+                                suffix: None,
+                                query_parameters: [],
+                            },
+                            headers: Headers {
+                                parameters: {},
+                            },
+                            versions: OperationVersions(
+                                {
+                                    Stable(
+                                        VersionDate {
+                                            year: Year(
+                                                2024,
+                                            ),
+                                            month: Month(
+                                                10,
+                                            ),
+                                            day: Day(
+                                                23,
+                                            ),
+                                        },
+                                    ): OperationChild {
+                                        request: None,
+                                        responses: {
+                                            Json: Some(
+                                                Schema(
+                                                    Object {
+                                                        "properties": Object {
+                                                            "name": Object {
+                                                                "type": String("string"),
+                                                            },
+                                                        },
+                                                        "type": String("object"),
+                                                    },
+                                                ),
+                                            ),
+                                        },
+                                    },
+                                },
+                            ),
+                        },
+                    },
+                    components: {
+                        CommandName(
+                            "advanced-configuration",
+                        ): Component {
+                            description: NonEmptyString(
+                                "Tune a cluster.",
+                            ),
+                            actions: {
+                                CommandName(
+                                    "read",
+                                ): Operation {
+                                    id: OperationId {
+                                        verb: Verb(
+                                            "get",
+                                        ),
+                                        nouns: [
+                                            Noun(
+                                                "Group",
+                                            ),
+                                            Noun(
+                                                "Cluster",
+                                            ),
+                                            Noun(
+                                                "Process",
+                                            ),
+                                            Noun(
+                                                "Args",
+                                            ),
+                                        ],
+                                    },
+                                    description: NonEmptyString(
+                                        "Runs getGroupClusterProcessArgs.",
+                                    ),
+                                    method: Get,
+                                    path: ParameterizedPath {
+                                        parts: [
+                                            Const(
+                                                NonEmptyString(
+                                                    "api",
+                                                ),
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "atlas",
+                                                ),
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "v2",
+                                                ),
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "groups",
+                                                ),
+                                            ),
+                                            Parameter(
+                                                Parameter {
+                                                    description: NonEmptyString(
+                                                        "The groupId.",
+                                                    ),
+                                                    name: NonEmptyString(
+                                                        "groupId",
+                                                    ),
+                                                    required: true,
+                                                },
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "clusters",
+                                                ),
+                                            ),
+                                            Parameter(
+                                                Parameter {
+                                                    description: NonEmptyString(
+                                                        "The clusterName.",
+                                                    ),
+                                                    name: NonEmptyString(
+                                                        "clusterName",
+                                                    ),
+                                                    required: true,
+                                                },
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "processArgs",
+                                                ),
+                                            ),
+                                        ],
+                                        suffix: None,
+                                        query_parameters: [],
+                                    },
+                                    headers: Headers {
+                                        parameters: {},
+                                    },
+                                    versions: OperationVersions(
+                                        {
+                                            Stable(
+                                                VersionDate {
+                                                    year: Year(
+                                                        2024,
+                                                    ),
+                                                    month: Month(
+                                                        10,
+                                                    ),
+                                                    day: Day(
+                                                        23,
+                                                    ),
+                                                },
+                                            ): OperationChild {
+                                                request: None,
+                                                responses: {
+                                                    Json: Some(
+                                                        Schema(
+                                                            Object {
+                                                                "properties": Object {
+                                                                    "name": Object {
+                                                                        "type": String("string"),
+                                                                    },
+                                                                },
+                                                                "type": String("object"),
+                                                            },
+                                                        ),
+                                                    ),
+                                                },
+                                            },
+                                        },
+                                    ),
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

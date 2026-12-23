@@ -11,3 +11,13 @@ pub struct Body {
     /// with `--file`.
     pub flags: Vec<BodyFlag>,
 }
+
+impl From<&Schema> for Body {
+    fn from(schema: &Schema) -> Self {
+        Self {
+            schema: schema.clone(),
+            // TODO: derive the flags from the schema.
+            flags: Vec::new(),
+        }
+    }
+}

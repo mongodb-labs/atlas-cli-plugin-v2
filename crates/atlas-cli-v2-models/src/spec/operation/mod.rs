@@ -21,12 +21,12 @@ mod path;
 mod version;
 
 pub use headers::Headers;
-pub use parameter::Parameter;
-pub use path::{ParameterizedPath, Part, Suffix};
+pub use path::ParameterizedPath;
+pub use version::OperationVersion;
 
 use headers::HeadersTryNewError;
 use path::ParameterizedPathTryNewError;
-use version::{OperationVersion, OperationVersionTryNewError};
+use version::OperationVersionTryNewError;
 
 /// The media types of one or more `content` maps, per API version.
 type VersionedContent<'a> = BTreeMap<Version, BTreeMap<MediaType, &'a openapiv3::MediaType>>;

@@ -1,8 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use atlas_cli_v2_models::hierarchy;
 use atlas_cli_v2_models::non_empty_string::NonEmptyString;
+use atlas_cli_v2_models::spec::Spec;
 
-use super::{CommandName, Component, Crud, Operation};
+use super::{
+    CommandName, Component, ComponentFromHierarchyError, Crud, CrudError, Operation, OperationError,
+};
+use crate::from_hierarchy::{
+    CommandsError, DescriptionError, TryFromHierarchy, commands, description,
+};
 
 /// A resource and everything that can be done with it.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,12 +33,12 @@ impl Entity {
             actions,
             components,
         };
+        let names = entity.command_names();
+        if names.is_empty() {
+            return Err(EntityError::NoCommands);
+        }
         let mut seen = BTreeSet::new();
-        match entity
-            .command_names()
-            .into_iter()
-            .find(|name| !seen.insert(*name))
-        {
+        match names.into_iter().find(|name| !seen.insert(*name)) {
             Some(clash) => Err(EntityError::NameClash(clash.to_owned())),
             None => Ok(entity),
         }
@@ -55,33 +62,52 @@ impl Entity {
 
     /// The names of all direct subcommands of this entity.
     pub(super) fn command_names(&self) -> Vec<&str> {
-        let Crud {
-            create,
-            delete,
-            list,
-            read,
-            update,
-        } = &self.crud;
-        let crud = [
-            ("create", create),
-            ("delete", delete),
-            ("list", list),
-            ("read", read),
-            ("update", update),
-        ];
-        crud.into_iter()
-            .filter_map(|(verb, operation)| operation.as_ref().map(|_| verb))
-            .chain(self.actions.keys().map(AsRef::as_ref))
-            .chain(self.components.keys().map(AsRef::as_ref))
-            .collect()
+        let mut names: Vec<&str> = self.crud.command_names();
+        names.extend(self.actions.keys().map(AsRef::as_ref));
+        names.extend(self.components.keys().map(AsRef::as_ref));
+        names
+    }
+}
+
+impl TryFromHierarchy for Entity {
+    type Node = hierarchy::Entity;
+    type Error = EntityFromHierarchyError;
+
+    fn try_from_hierarchy(spec: &Spec, entity: &Self::Node) -> Result<Self, Self::Error> {
+        let description = description(entity.description.as_deref())?;
+        let crud = Crud::try_from_hierarchy(spec, &entity.crud)?;
+        let actions = commands(spec, &entity.actions).map_err(EntityFromHierarchyError::Action)?;
+        let components =
+            commands(spec, &entity.components).map_err(EntityFromHierarchyError::Component)?;
+        Ok(Self::try_new(description, crud, actions, components)?)
     }
 }
 
 /// Why an [`Entity`] could not be built.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EntityError {
+    /// CRUD operations, actions and components are all subcommands of the
+    /// entity, so their names have to differ.
     #[error("more than one command is named `{0}`")]
     NameClash(String),
+    /// The entity would be a command that cannot do anything.
+    #[error("the entity has no commands")]
+    NoCommands,
+}
+
+/// Why a hierarchy entity could not become an [`Entity`].
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum EntityFromHierarchyError {
+    #[error(transparent)]
+    Description(#[from] DescriptionError),
+    #[error(transparent)]
+    Crud(#[from] CrudError),
+    #[error("invalid action")]
+    Action(#[source] CommandsError<OperationError>),
+    #[error("invalid component")]
+    Component(#[source] CommandsError<ComponentFromHierarchyError>),
+    #[error(transparent)]
+    Invalid(#[from] EntityError),
 }
 
 #[cfg(test)]
@@ -96,10 +122,9 @@ mod tests {
             read: Some(operation()),
             ..Crud::default()
         };
-        let component_value = Component {
-            description: description(),
-            actions: BTreeMap::new(),
-        };
+        let component_value =
+            Component::try_new(description(), BTreeMap::from([(name("get"), operation())]))
+                .unwrap();
         Entity::try_new(
             description(),
             crud,
@@ -125,6 +150,19 @@ mod tests {
         assert_eq!(
             entity(action, component),
             Err(EntityError::NameClash(clash.to_owned()))
+        );
+    }
+
+    #[test]
+    fn rejects_an_entity_without_commands() {
+        assert_eq!(
+            Entity::try_new(
+                description(),
+                Crud::default(),
+                BTreeMap::new(),
+                BTreeMap::new()
+            ),
+            Err(EntityError::NoCommands)
         );
     }
 }
