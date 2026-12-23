@@ -156,6 +156,10 @@ name = "atlas-cli-v2-codegen"
 version = "0.0.2"
 dependencies = [
  "atlas-cli-v2-models",
+ "nutype",
+ "rstest",
+ "schemars",
+ "thiserror",
 ]
 
 [[package]]

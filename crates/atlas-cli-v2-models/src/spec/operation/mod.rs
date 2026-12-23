@@ -20,8 +20,12 @@ mod parameter;
 mod path;
 mod version;
 
-use headers::{Headers, HeadersTryNewError};
-use path::{ParameterizedPath, ParameterizedPathTryNewError};
+pub use headers::Headers;
+pub use parameter::Parameter;
+pub use path::{ParameterizedPath, Part, Suffix};
+
+use headers::HeadersTryNewError;
+use path::ParameterizedPathTryNewError;
 use version::{OperationVersion, OperationVersionTryNewError};
 
 /// The media types of one or more `content` maps, per API version.
@@ -166,14 +170,16 @@ fn response_bodies<'a>(
             continue;
         }
         for (version, media_types) in versioned_content(&response.resolve(openapi)?.content)? {
-            // A response without a schema has no body (a `204`): it must not
-            // overwrite the schema of an earlier 2xx response that shares its
-            // media type.
-            response_bodies.entry(version).or_default().extend(
-                media_types
-                    .into_iter()
-                    .filter(|(_, media)| media.schema.is_some()),
-            );
+            let bodies = response_bodies.entry(version).or_default();
+            for (media_type, media) in media_types {
+                // A response without a schema (a `204`) must not overwrite
+                // the schema of another 2xx response with its media type.
+                if media.schema.is_some() {
+                    bodies.insert(media_type, media);
+                } else {
+                    bodies.entry(media_type).or_insert(media);
+                }
+            }
         }
     }
     Ok(response_bodies)

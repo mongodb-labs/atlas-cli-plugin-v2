@@ -28,7 +28,7 @@ fn converts_the_real_cached_spec_into_a_spec() -> Result<()> {
     // its references.
     for operation in spec.operations.values() {
         for version in operation.versions.values() {
-            let bodies = version.response_bodies.values();
+            let bodies = version.response_bodies.values().flatten();
             for schema in version.request_body.iter().chain(bodies) {
                 jsonschema::draft202012::new(schema.as_value())
                     .with_context(|| format!("invalid schema in {}", operation.operation_id))?;

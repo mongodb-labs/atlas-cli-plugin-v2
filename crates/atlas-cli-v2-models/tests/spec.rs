@@ -40,8 +40,8 @@ fn keeps_the_schema_of_a_2xx_response_that_a_schemaless_one_shares_the_media_typ
             .next()
             .unwrap()
             .clone()
-            .to_value(),
-        serde_json::json!({"type": "object"})
+            .map(|schema| schema.to_value()),
+        Some(serde_json::json!({"type": "object"}))
     );
 }
 

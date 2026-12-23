@@ -7,6 +7,8 @@ use openapiv3_resolve::openapiv3::OpenAPI;
 use openapiv3_resolve::{ResolveError, ResolveWithOpenAPI, ResolvedOpenAPI};
 use operation::{Operation, OperationTryNewError, SourceOperation};
 
+pub use operation::{Headers, Parameter, ParameterizedPath, Part, Suffix};
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 

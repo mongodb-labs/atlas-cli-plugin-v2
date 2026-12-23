@@ -1,0 +1,104 @@
+use std::collections::BTreeMap;
+
+use atlas_cli_v2_models::non_empty_string::NonEmptyString;
+
+use super::{CommandName, Entity};
+
+/// A top-level command and the entities under it.
+///
+/// Every entity is a subcommand of the group. The commands of the main entity
+/// are also available directly on the group, so `clusters read` and
+/// `clusters cluster read` run the same operation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    description: NonEmptyString,
+    main_entity: Option<CommandName>,
+    entities: BTreeMap<CommandName, Entity>,
+}
+
+impl Group {
+    pub fn try_new(
+        description: NonEmptyString,
+        main_entity: Option<CommandName>,
+        entities: BTreeMap<CommandName, Entity>,
+    ) -> Result<Self, GroupError> {
+        if let Some(name) = &main_entity {
+            let main = entities
+                .get(name)
+                .ok_or_else(|| GroupError::UnknownMainEntity(name.clone()))?;
+            let commands = main.command_names();
+            if let Some(clash) = entities
+                .keys()
+                .find(|entity| commands.contains(&entity.as_ref()))
+            {
+                return Err(GroupError::NameClash(clash.clone()));
+            }
+        }
+        Ok(Self {
+            description,
+            main_entity,
+            entities,
+        })
+    }
+
+    pub fn description(&self) -> &NonEmptyString {
+        &self.description
+    }
+
+    /// The main entity, which is always one of [`Group::entities`].
+    pub fn main_entity(&self) -> Option<&CommandName> {
+        self.main_entity.as_ref()
+    }
+
+    pub fn entities(&self) -> &BTreeMap<CommandName, Entity> {
+        &self.entities
+    }
+}
+
+/// Why a [`Group`] could not be built.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum GroupError {
+    #[error("main entity `{0}` is not one of the group's entities")]
+    UnknownMainEntity(CommandName),
+    #[error("`{0}` is both an entity and a command of the main entity")]
+    NameClash(CommandName),
+}
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+
+    use super::*;
+    use crate::ir::test_support::{description, entity_with_action, name};
+
+    fn group(main_entity: &str, action: &str) -> Result<Group, GroupError> {
+        let entities = BTreeMap::from([
+            (name("cluster"), entity_with_action(action)),
+            (name("snapshot"), entity_with_action("restore")),
+        ]);
+        Group::try_new(description(), Some(name(main_entity)), entities)
+    }
+
+    #[test]
+    fn accepts_a_main_entity_without_clashes() {
+        assert!(group("cluster", "upgrade").is_ok());
+    }
+
+    #[test]
+    fn rejects_an_unknown_main_entity() {
+        assert_eq!(
+            group("missing", "upgrade"),
+            Err(GroupError::UnknownMainEntity(name("missing")))
+        );
+    }
+
+    #[rstest]
+    #[case::another_entity("snapshot")]
+    #[case::itself("cluster")]
+    fn rejects_a_main_entity_command_named_like_an_entity(#[case] action: &str) {
+        assert_eq!(
+            group("cluster", action),
+            Err(GroupError::NameClash(name(action)))
+        );
+    }
+}

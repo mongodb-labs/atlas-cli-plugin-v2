@@ -8,8 +8,10 @@ repository.workspace = true
 
 [dependencies]
 atlas-cli-v2-models = { path = "../atlas-cli-v2-models" }
+nutype.workspace = true
+schemars.workspace = true
+thiserror.workspace = true
 
-# The crates in this workspace are still empty, so cargo-udeps cannot see the
-# dependencies they will use. Remove each entry as the crate starts using it.
-[package.metadata.cargo-udeps.ignore]
-normal = ["atlas-cli-v2-models"]
+[dev-dependencies]
+rstest = "0.29.1"
+
