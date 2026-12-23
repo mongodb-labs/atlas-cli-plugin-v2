@@ -334,3 +334,87 @@ fn rejects_duplicate_tag_keys() {
         );
     }
 }
+
+#[test]
+fn renders_backup_schedule_with_policy_items() {
+    // Typed parameters carry the policy transform; scalar schedule settings
+    // (reference times, restore window, export) ride the command input.
+    let template = Template::parse(include_str!(
+        "../templates/updateGroupClusterBackupSchedule_default.ncl"
+    ))
+    .expect("parse the backup schedule template");
+    let inputs = template
+        .parse_inputs(&[
+            "policy=daily:1:days:7".to_owned(),
+            "policy=weekly:6:weeks:4".to_owned(),
+        ])
+        .expect("parse backup schedule inputs");
+    let command_input = serde_json::json!({
+        "url_parameters": {
+            "groupId": "32b6e34b3d91647abb20e7b8",
+            "clusterName": "Cluster0",
+        },
+        "request": {
+            "referenceHourOfDay": 0,
+            "referenceMinuteOfHour": 0,
+            "restoreWindowDays": 2,
+        },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render backup schedule request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn renders_backup_schedule_without_policy_items() {
+    // Without policy flags the request carries no policies key; the API
+    // rejects a schedule update without policies.
+    let template = Template::parse(include_str!(
+        "../templates/updateGroupClusterBackupSchedule_default.ncl"
+    ))
+    .expect("parse the backup schedule template");
+    let no_inputs: [&str; 0] = [];
+    let inputs = template
+        .parse_inputs(&no_inputs)
+        .expect("no flags is valid");
+    let command_input = serde_json::json!({
+        "url_parameters": {
+            "groupId": "32b6e34b3d91647abb20e7b8",
+            "clusterName": "Cluster0",
+        },
+        "request": { "restoreWindowDays": 5 },
+    });
+    let output = template
+        .render(&inputs, Some(&command_input))
+        .expect("render backup schedule request");
+
+    insta::assert_json_snapshot!(output);
+}
+
+#[test]
+fn rejects_policy_items_in_the_wrong_format() {
+    let template = Template::parse(include_str!(
+        "../templates/updateGroupClusterBackupSchedule_default.ncl"
+    ))
+    .expect("parse the backup schedule template");
+    for bad in [
+        "daily:1:days",
+        "daily:x:days:7",
+        ":1:days:7",
+        "daily:1::7",
+        "daily",
+    ] {
+        let inputs = template
+            .parse_inputs(&[format!("policy={bad}")])
+            .expect("parse backup schedule inputs");
+        let error = template
+            .render(&inputs, None)
+            .expect_err(&format!("policy `{bad}` should not render"));
+        assert!(
+            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+            "policy `{bad}`: {error:?}"
+        );
+    }
+}
