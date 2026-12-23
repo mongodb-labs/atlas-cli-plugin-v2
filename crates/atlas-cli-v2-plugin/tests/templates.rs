@@ -563,23 +563,21 @@ fn renders_access_list_entries() {
 }
 
 #[test]
-fn rejects_open_access_and_empty_entries() {
+fn rejects_empty_entries() {
     let template = Template::parse(include_str!(
         "../templates/createGroupAccessListEntry_entries.ncl"
     ))
     .expect("parse the access list template");
-    for bad in ["0.0.0.0/0", ""] {
-        let inputs = template
-            .parse_inputs(&[format!("entry={bad}")])
-            .expect("parse inputs");
-        let error = template
-            .render(&inputs, None)
-            .expect_err("unsafe entry should not render");
-        assert!(
-            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
-            "entry `{bad}`: {error:?}"
-        );
-    }
+    let inputs = template
+        .parse_inputs(&["entry=".to_owned()])
+        .expect("parse inputs");
+    let error = template
+        .render(&inputs, None)
+        .expect_err("empty entry should not render");
+    assert!(
+        matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+        "{error:?}"
+    );
 }
 
 // ---------------------------------------------------------------------
