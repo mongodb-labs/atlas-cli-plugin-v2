@@ -1,0 +1,912 @@
+---
+source: crates/atlas-cli-v2-codegen/tests/cli.rs
+expression: cli
+---
+Cli {
+    spec_sha: GitSha(
+        "e50dfbb28f9a661ee0ae04580a535da6575ab817",
+    ),
+    groups: {
+        CommandName(
+            "clusters",
+        ): Group {
+            description: NonEmptyString(
+                "Manage clusters.",
+            ),
+            main_entity: Some(
+                CommandName(
+                    "cluster",
+                ),
+            ),
+            entities: {
+                CommandName(
+                    "cluster",
+                ): Entity {
+                    description: NonEmptyString(
+                        "Manage one cluster.",
+                    ),
+                    crud: Crud {
+                        create: Some(
+                            Operation {
+                                id: OperationId {
+                                    verb: Verb(
+                                        "create",
+                                    ),
+                                    nouns: [
+                                        Noun(
+                                            "Group",
+                                        ),
+                                        Noun(
+                                            "Cluster",
+                                        ),
+                                    ],
+                                },
+                                description: NonEmptyString(
+                                    "Runs createGroupCluster.",
+                                ),
+                                method: Post,
+                                path: ParameterizedPath {
+                                    parts: [
+                                        Const(
+                                            NonEmptyString(
+                                                "api",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "atlas",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "v2",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "groups",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                name: NonEmptyString(
+                                                    "groupId",
+                                                ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The groupId.",
+                                                    ),
+                                                ),
+                                                required: true,
+                                                kind: String,
+                                            },
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "clusters",
+                                            ),
+                                        ),
+                                    ],
+                                    suffix: None,
+                                    query_parameters: [],
+                                },
+                                headers: Headers {
+                                    parameters: {},
+                                },
+                                versions: OperationVersions(
+                                    {
+                                        Stable(
+                                            VersionDate {
+                                                year: Year(
+                                                    2024,
+                                                ),
+                                                month: Month(
+                                                    10,
+                                                ),
+                                                day: Day(
+                                                    23,
+                                                ),
+                                            },
+                                        ): OperationChild {
+                                            request: Some(
+                                                Body {
+                                                    schema: Schema(
+                                                        Object {
+                                                            "properties": Object {
+                                                                "backup": Object {
+                                                                    "properties": Object {
+                                                                        "enabled": Object {
+                                                                            "type": String("boolean"),
+                                                                        },
+                                                                    },
+                                                                    "type": Array [
+                                                                        String("object"),
+                                                                        String("null"),
+                                                                    ],
+                                                                },
+                                                                "clusterType": Object {
+                                                                    "enum": Array [
+                                                                        String("REPLICASET"),
+                                                                        String("SHARDED"),
+                                                                    ],
+                                                                    "type": String("string"),
+                                                                },
+                                                                "labels": Object {
+                                                                    "items": Object {
+                                                                        "properties": Object {
+                                                                            "key": Object {
+                                                                                "type": String("string"),
+                                                                            },
+                                                                        },
+                                                                        "type": String("object"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
+                                                                "name": Object {
+                                                                    "description": String("The name of the cluster."),
+                                                                    "type": String("string"),
+                                                                },
+                                                                "tags": Object {
+                                                                    "items": Object {
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
+                                                            },
+                                                            "required": Array [
+                                                                String("name"),
+                                                            ],
+                                                            "type": String("object"),
+                                                        },
+                                                    ),
+                                                    flags: [
+                                                        BodyFlag {
+                                                            parent: [
+                                                                NonEmptyString(
+                                                                    "backup",
+                                                                ),
+                                                            ],
+                                                            parameter: Parameter {
+                                                                name: NonEmptyString(
+                                                                    "enabled",
+                                                                ),
+                                                                description: None,
+                                                                required: false,
+                                                                kind: Boolean,
+                                                            },
+                                                            value_count: One,
+                                                        },
+                                                        BodyFlag {
+                                                            parent: [],
+                                                            parameter: Parameter {
+                                                                name: NonEmptyString(
+                                                                    "clusterType",
+                                                                ),
+                                                                description: None,
+                                                                required: false,
+                                                                kind: Enum(
+                                                                    EnumValues(
+                                                                        [
+                                                                            NonEmptyString(
+                                                                                "REPLICASET",
+                                                                            ),
+                                                                            NonEmptyString(
+                                                                                "SHARDED",
+                                                                            ),
+                                                                        ],
+                                                                    ),
+                                                                ),
+                                                            },
+                                                            value_count: One,
+                                                        },
+                                                        BodyFlag {
+                                                            parent: [],
+                                                            parameter: Parameter {
+                                                                name: NonEmptyString(
+                                                                    "name",
+                                                                ),
+                                                                description: Some(
+                                                                    NonEmptyString(
+                                                                        "The name of the cluster.",
+                                                                    ),
+                                                                ),
+                                                                required: true,
+                                                                kind: String,
+                                                            },
+                                                            value_count: One,
+                                                        },
+                                                        BodyFlag {
+                                                            parent: [],
+                                                            parameter: Parameter {
+                                                                name: NonEmptyString(
+                                                                    "tags",
+                                                                ),
+                                                                description: None,
+                                                                required: false,
+                                                                kind: String,
+                                                            },
+                                                            value_count: Many,
+                                                        },
+                                                    ],
+                                                },
+                                            ),
+                                            responses: {
+                                                Json: Some(
+                                                    Schema(
+                                                        Object {
+                                                            "properties": Object {
+                                                                "backup": Object {
+                                                                    "properties": Object {
+                                                                        "enabled": Object {
+                                                                            "type": String("boolean"),
+                                                                        },
+                                                                    },
+                                                                    "type": Array [
+                                                                        String("object"),
+                                                                        String("null"),
+                                                                    ],
+                                                                },
+                                                                "clusterType": Object {
+                                                                    "enum": Array [
+                                                                        String("REPLICASET"),
+                                                                        String("SHARDED"),
+                                                                    ],
+                                                                    "type": String("string"),
+                                                                },
+                                                                "id": Object {
+                                                                    "type": String("string"),
+                                                                },
+                                                                "labels": Object {
+                                                                    "items": Object {
+                                                                        "properties": Object {
+                                                                            "key": Object {
+                                                                                "type": String("string"),
+                                                                            },
+                                                                        },
+                                                                        "type": String("object"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
+                                                                "name": Object {
+                                                                    "description": String("The name of the cluster."),
+                                                                    "type": String("string"),
+                                                                },
+                                                                "tags": Object {
+                                                                    "items": Object {
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
+                                                            },
+                                                            "required": Array [
+                                                                String("name"),
+                                                            ],
+                                                            "type": String("object"),
+                                                        },
+                                                    ),
+                                                ),
+                                            },
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                        delete: Some(
+                            Operation {
+                                id: OperationId {
+                                    verb: Verb(
+                                        "delete",
+                                    ),
+                                    nouns: [
+                                        Noun(
+                                            "Group",
+                                        ),
+                                        Noun(
+                                            "Cluster",
+                                        ),
+                                    ],
+                                },
+                                description: NonEmptyString(
+                                    "Runs deleteGroupCluster.",
+                                ),
+                                method: Delete,
+                                path: ParameterizedPath {
+                                    parts: [
+                                        Const(
+                                            NonEmptyString(
+                                                "api",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "atlas",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "v2",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "groups",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                name: NonEmptyString(
+                                                    "groupId",
+                                                ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The groupId.",
+                                                    ),
+                                                ),
+                                                required: true,
+                                                kind: String,
+                                            },
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "clusters",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                name: NonEmptyString(
+                                                    "clusterName",
+                                                ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The clusterName.",
+                                                    ),
+                                                ),
+                                                required: true,
+                                                kind: String,
+                                            },
+                                        ),
+                                    ],
+                                    suffix: None,
+                                    query_parameters: [],
+                                },
+                                headers: Headers {
+                                    parameters: {},
+                                },
+                                versions: OperationVersions(
+                                    {
+                                        Stable(
+                                            VersionDate {
+                                                year: Year(
+                                                    2024,
+                                                ),
+                                                month: Month(
+                                                    10,
+                                                ),
+                                                day: Day(
+                                                    23,
+                                                ),
+                                            },
+                                        ): OperationChild {
+                                            request: None,
+                                            responses: {
+                                                Json: None,
+                                            },
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                        list: None,
+                        read: Some(
+                            Operation {
+                                id: OperationId {
+                                    verb: Verb(
+                                        "get",
+                                    ),
+                                    nouns: [
+                                        Noun(
+                                            "Group",
+                                        ),
+                                        Noun(
+                                            "Cluster",
+                                        ),
+                                    ],
+                                },
+                                description: NonEmptyString(
+                                    "Runs getGroupCluster.",
+                                ),
+                                method: Get,
+                                path: ParameterizedPath {
+                                    parts: [
+                                        Const(
+                                            NonEmptyString(
+                                                "api",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "atlas",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "v2",
+                                            ),
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "groups",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                name: NonEmptyString(
+                                                    "groupId",
+                                                ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The groupId.",
+                                                    ),
+                                                ),
+                                                required: true,
+                                                kind: String,
+                                            },
+                                        ),
+                                        Const(
+                                            NonEmptyString(
+                                                "clusters",
+                                            ),
+                                        ),
+                                        Parameter(
+                                            Parameter {
+                                                name: NonEmptyString(
+                                                    "clusterName",
+                                                ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The clusterName.",
+                                                    ),
+                                                ),
+                                                required: true,
+                                                kind: String,
+                                            },
+                                        ),
+                                    ],
+                                    suffix: None,
+                                    query_parameters: [],
+                                },
+                                headers: Headers {
+                                    parameters: {},
+                                },
+                                versions: OperationVersions(
+                                    {
+                                        Stable(
+                                            VersionDate {
+                                                year: Year(
+                                                    2024,
+                                                ),
+                                                month: Month(
+                                                    10,
+                                                ),
+                                                day: Day(
+                                                    23,
+                                                ),
+                                            },
+                                        ): OperationChild {
+                                            request: None,
+                                            responses: {
+                                                Json: Some(
+                                                    Schema(
+                                                        Object {
+                                                            "properties": Object {
+                                                                "backup": Object {
+                                                                    "properties": Object {
+                                                                        "enabled": Object {
+                                                                            "type": String("boolean"),
+                                                                        },
+                                                                    },
+                                                                    "type": Array [
+                                                                        String("object"),
+                                                                        String("null"),
+                                                                    ],
+                                                                },
+                                                                "clusterType": Object {
+                                                                    "enum": Array [
+                                                                        String("REPLICASET"),
+                                                                        String("SHARDED"),
+                                                                    ],
+                                                                    "type": String("string"),
+                                                                },
+                                                                "id": Object {
+                                                                    "type": String("string"),
+                                                                },
+                                                                "labels": Object {
+                                                                    "items": Object {
+                                                                        "properties": Object {
+                                                                            "key": Object {
+                                                                                "type": String("string"),
+                                                                            },
+                                                                        },
+                                                                        "type": String("object"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
+                                                                "name": Object {
+                                                                    "description": String("The name of the cluster."),
+                                                                    "type": String("string"),
+                                                                },
+                                                                "tags": Object {
+                                                                    "items": Object {
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
+                                                            },
+                                                            "required": Array [
+                                                                String("name"),
+                                                            ],
+                                                            "type": String("object"),
+                                                        },
+                                                    ),
+                                                ),
+                                            },
+                                        },
+                                    },
+                                ),
+                            },
+                        ),
+                        update: None,
+                    },
+                    actions: {
+                        CommandName(
+                            "get-status",
+                        ): Operation {
+                            id: OperationId {
+                                verb: Verb(
+                                    "get",
+                                ),
+                                nouns: [
+                                    Noun(
+                                        "Group",
+                                    ),
+                                    Noun(
+                                        "Cluster",
+                                    ),
+                                    Noun(
+                                        "Status",
+                                    ),
+                                ],
+                            },
+                            description: NonEmptyString(
+                                "Runs getGroupClusterStatus.",
+                            ),
+                            method: Get,
+                            path: ParameterizedPath {
+                                parts: [
+                                    Const(
+                                        NonEmptyString(
+                                            "api",
+                                        ),
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "atlas",
+                                        ),
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "v2",
+                                        ),
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "groups",
+                                        ),
+                                    ),
+                                    Parameter(
+                                        Parameter {
+                                            name: NonEmptyString(
+                                                "groupId",
+                                            ),
+                                            description: Some(
+                                                NonEmptyString(
+                                                    "The groupId.",
+                                                ),
+                                            ),
+                                            required: true,
+                                            kind: String,
+                                        },
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "clusters",
+                                        ),
+                                    ),
+                                    Parameter(
+                                        Parameter {
+                                            name: NonEmptyString(
+                                                "clusterName",
+                                            ),
+                                            description: Some(
+                                                NonEmptyString(
+                                                    "The clusterName.",
+                                                ),
+                                            ),
+                                            required: true,
+                                            kind: String,
+                                        },
+                                    ),
+                                    Const(
+                                        NonEmptyString(
+                                            "status",
+                                        ),
+                                    ),
+                                ],
+                                suffix: None,
+                                query_parameters: [],
+                            },
+                            headers: Headers {
+                                parameters: {},
+                            },
+                            versions: OperationVersions(
+                                {
+                                    Stable(
+                                        VersionDate {
+                                            year: Year(
+                                                2024,
+                                            ),
+                                            month: Month(
+                                                10,
+                                            ),
+                                            day: Day(
+                                                23,
+                                            ),
+                                        },
+                                    ): OperationChild {
+                                        request: None,
+                                        responses: {
+                                            Json: Some(
+                                                Schema(
+                                                    Object {
+                                                        "properties": Object {
+                                                            "backup": Object {
+                                                                "properties": Object {
+                                                                    "enabled": Object {
+                                                                        "type": String("boolean"),
+                                                                    },
+                                                                },
+                                                                "type": Array [
+                                                                    String("object"),
+                                                                    String("null"),
+                                                                ],
+                                                            },
+                                                            "clusterType": Object {
+                                                                "enum": Array [
+                                                                    String("REPLICASET"),
+                                                                    String("SHARDED"),
+                                                                ],
+                                                                "type": String("string"),
+                                                            },
+                                                            "id": Object {
+                                                                "type": String("string"),
+                                                            },
+                                                            "labels": Object {
+                                                                "items": Object {
+                                                                    "properties": Object {
+                                                                        "key": Object {
+                                                                            "type": String("string"),
+                                                                        },
+                                                                    },
+                                                                    "type": String("object"),
+                                                                },
+                                                                "type": String("array"),
+                                                            },
+                                                            "name": Object {
+                                                                "description": String("The name of the cluster."),
+                                                                "type": String("string"),
+                                                            },
+                                                            "tags": Object {
+                                                                "items": Object {
+                                                                    "type": String("string"),
+                                                                },
+                                                                "type": String("array"),
+                                                            },
+                                                        },
+                                                        "required": Array [
+                                                            String("name"),
+                                                        ],
+                                                        "type": String("object"),
+                                                    },
+                                                ),
+                                            ),
+                                        },
+                                    },
+                                },
+                            ),
+                        },
+                    },
+                    components: {
+                        CommandName(
+                            "advanced-configuration",
+                        ): Component {
+                            description: NonEmptyString(
+                                "Tune a cluster.",
+                            ),
+                            actions: {
+                                CommandName(
+                                    "read",
+                                ): Operation {
+                                    id: OperationId {
+                                        verb: Verb(
+                                            "get",
+                                        ),
+                                        nouns: [
+                                            Noun(
+                                                "Group",
+                                            ),
+                                            Noun(
+                                                "Cluster",
+                                            ),
+                                            Noun(
+                                                "Process",
+                                            ),
+                                            Noun(
+                                                "Args",
+                                            ),
+                                        ],
+                                    },
+                                    description: NonEmptyString(
+                                        "Runs getGroupClusterProcessArgs.",
+                                    ),
+                                    method: Get,
+                                    path: ParameterizedPath {
+                                        parts: [
+                                            Const(
+                                                NonEmptyString(
+                                                    "api",
+                                                ),
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "atlas",
+                                                ),
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "v2",
+                                                ),
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "groups",
+                                                ),
+                                            ),
+                                            Parameter(
+                                                Parameter {
+                                                    name: NonEmptyString(
+                                                        "groupId",
+                                                    ),
+                                                    description: Some(
+                                                        NonEmptyString(
+                                                            "The groupId.",
+                                                        ),
+                                                    ),
+                                                    required: true,
+                                                    kind: String,
+                                                },
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "clusters",
+                                                ),
+                                            ),
+                                            Parameter(
+                                                Parameter {
+                                                    name: NonEmptyString(
+                                                        "clusterName",
+                                                    ),
+                                                    description: Some(
+                                                        NonEmptyString(
+                                                            "The clusterName.",
+                                                        ),
+                                                    ),
+                                                    required: true,
+                                                    kind: String,
+                                                },
+                                            ),
+                                            Const(
+                                                NonEmptyString(
+                                                    "processArgs",
+                                                ),
+                                            ),
+                                        ],
+                                        suffix: None,
+                                        query_parameters: [],
+                                    },
+                                    headers: Headers {
+                                        parameters: {},
+                                    },
+                                    versions: OperationVersions(
+                                        {
+                                            Stable(
+                                                VersionDate {
+                                                    year: Year(
+                                                        2024,
+                                                    ),
+                                                    month: Month(
+                                                        10,
+                                                    ),
+                                                    day: Day(
+                                                        23,
+                                                    ),
+                                                },
+                                            ): OperationChild {
+                                                request: None,
+                                                responses: {
+                                                    Json: Some(
+                                                        Schema(
+                                                            Object {
+                                                                "properties": Object {
+                                                                    "backup": Object {
+                                                                        "properties": Object {
+                                                                            "enabled": Object {
+                                                                                "type": String("boolean"),
+                                                                            },
+                                                                        },
+                                                                        "type": Array [
+                                                                            String("object"),
+                                                                            String("null"),
+                                                                        ],
+                                                                    },
+                                                                    "clusterType": Object {
+                                                                        "enum": Array [
+                                                                            String("REPLICASET"),
+                                                                            String("SHARDED"),
+                                                                        ],
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "id": Object {
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "labels": Object {
+                                                                        "items": Object {
+                                                                            "properties": Object {
+                                                                                "key": Object {
+                                                                                    "type": String("string"),
+                                                                                },
+                                                                            },
+                                                                            "type": String("object"),
+                                                                        },
+                                                                        "type": String("array"),
+                                                                    },
+                                                                    "name": Object {
+                                                                        "description": String("The name of the cluster."),
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "tags": Object {
+                                                                        "items": Object {
+                                                                            "type": String("string"),
+                                                                        },
+                                                                        "type": String("array"),
+                                                                    },
+                                                                },
+                                                                "required": Array [
+                                                                    String("name"),
+                                                                ],
+                                                                "type": String("object"),
+                                                            },
+                                                        ),
+                                                    ),
+                                                },
+                                            },
+                                        },
+                                    ),
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

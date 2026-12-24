@@ -1,9 +1,11 @@
+mod entity_name;
 mod operation_config;
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+pub use entity_name::{EntityName, EntityNameError};
 pub use operation_config::OperationConfig;
 
 /// The CLI hierarchy: group -> entities -> operations.
@@ -23,20 +25,59 @@ impl Hierarchy {
     }
 }
 
+/// A set of related entities, one of which may be the main one.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "UncheckedGroup")]
 pub struct Group {
-    #[serde(default)]
     pub description: Option<String>,
-    #[serde(default)]
-    entities: BTreeMap<String, Entity>,
+    #[serde(rename = "mainEntity")]
+    main_entity: Option<EntityName>,
+    entities: BTreeMap<EntityName, Entity>,
 }
 
 impl Group {
-    pub fn entities(&self) -> impl Iterator<Item = (&String, &Entity)> {
+    /// The main entity, which is always one of [`Group::entities`].
+    pub fn main_entity(&self) -> Option<&EntityName> {
+        self.main_entity.as_ref()
+    }
+
+    pub fn entities(&self) -> impl Iterator<Item = (&EntityName, &Entity)> {
         self.entities.iter()
     }
 }
+
+impl TryFrom<UncheckedGroup> for Group {
+    type Error = UnknownMainEntity;
+
+    fn try_from(group: UncheckedGroup) -> Result<Self, Self::Error> {
+        if let Some(name) = &group.main_entity
+            && !group.entities.contains_key(name)
+        {
+            return Err(UnknownMainEntity(name.clone()));
+        }
+        Ok(Self {
+            description: group.description,
+            main_entity: group.main_entity,
+            entities: group.entities,
+        })
+    }
+}
+
+/// A [`Group`] as written, before `mainEntity` is checked against `entities`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UncheckedGroup {
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default, rename = "mainEntity")]
+    main_entity: Option<EntityName>,
+    #[serde(default)]
+    entities: BTreeMap<EntityName, Entity>,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("main entity `{0}` is not one of the group's entities")]
+struct UnknownMainEntity(EntityName);
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -98,8 +139,9 @@ mod tests {
                 btreemap!(
                     "G" => Group {
                         description: None,
+                        main_entity: None,
                         entities: convert_args!(
-                            keys = String::from,
+                            keys = |name: &str| name.parse::<EntityName>().unwrap(),
                             btreemap!(
                                 "E" => entity(Crud {
                                     read: Some(OperationConfig { operation_id: "getGroupCluster".parse().unwrap(), template: btreeset! {} }),
@@ -120,5 +162,17 @@ mod tests {
     fn crud_fields_at_entity_level_are_rejected() {
         let yaml = include_str!("../../tests/fixtures/invalid/crud_at_entity_level.yaml");
         assert!(serde_saphyr::from_str::<Hierarchy>(yaml).is_err());
+    }
+
+    #[test]
+    fn main_entity_that_is_not_an_entity_is_rejected() {
+        let yaml = include_str!("../../tests/fixtures/invalid/unknown_main_entity.yaml");
+        let error = serde_saphyr::from_str::<Hierarchy>(yaml).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("main entity `Missing` is not one of the group's entities"),
+            "{error}"
+        );
     }
 }

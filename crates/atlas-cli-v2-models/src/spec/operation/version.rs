@@ -17,14 +17,14 @@ pub struct OperationVersion {
     pub version: Version,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_body: Option<Schema>,
-    pub response_bodies: BTreeMap<MediaType, Schema>,
+    /// `None` for a response without a body, for example a `204`.
+    pub response_bodies: BTreeMap<MediaType, Option<Schema>>,
 }
 
 impl OperationVersion {
-    /// A response media type without a schema is a response without a body,
-    /// for example a `204`: it is left out of `response_bodies`, which may
-    /// leave that map empty. A request body without a schema has no meaning
-    /// and is an error.
+    /// A request body without a schema has no meaning and is an error. A
+    /// response without one keeps its media type, which the request still has
+    /// to ask for.
     pub(super) fn try_new(
         version: Version,
         request_body: Option<&openapiv3::MediaType>,
@@ -44,10 +44,11 @@ impl OperationVersion {
 
         let mut bodies = BTreeMap::new();
         for (media_type, content) in response_bodies {
-            let Some(schema) = content.schema.as_ref() else {
-                continue;
-            };
-            let schema = schema::convert_response(schema, openapi)?;
+            let schema = content
+                .schema
+                .as_ref()
+                .map(|schema| schema::convert_response(schema, openapi))
+                .transpose()?;
             bodies.insert(media_type, schema);
         }
 
@@ -107,10 +108,13 @@ mod tests {
     }
 
     #[test]
-    fn leaves_a_response_without_a_body_out_of_the_map() {
+    fn keeps_the_media_type_of_a_response_without_a_body() {
         let version = convert("version_response_without_schema").unwrap();
         assert!(version.request_body.is_none());
-        assert!(version.response_bodies.is_empty());
+        assert_eq!(
+            version.response_bodies,
+            BTreeMap::from([(MediaType::Json, None)])
+        );
     }
 
     #[test]

@@ -5,13 +5,26 @@ use crate::http_verb::{Verb, VerbParseError};
 use crate::operation_id::OperationId;
 use openapiv3_resolve::openapiv3::OpenAPI;
 use openapiv3_resolve::{ResolveError, ResolveWithOpenAPI, ResolvedOpenAPI};
-use operation::{Operation, OperationTryNewError, SourceOperation};
+use operation::{OperationTryNewError, SourceOperation};
+
+pub use composition::{Composition, EnumError};
+pub use enum_values::{EnumValues, EnumValuesError};
+pub use operation::{
+    HeaderName, HeaderNameError, Headers, Operation, OperationVersion, Parameter,
+    ParameterizedPath, Part, QueryParameter, Suffix,
+};
+pub use value_count::ValueCount;
+pub use value_kind::ValueKind;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+mod composition;
+mod enum_values;
 mod operation;
 mod schema;
+mod value_count;
+mod value_kind;
 
 /// The Atlas API spec, the way we conceptually talk about it.
 ///

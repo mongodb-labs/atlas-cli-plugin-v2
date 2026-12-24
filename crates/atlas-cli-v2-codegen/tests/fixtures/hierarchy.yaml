@@ -1,0 +1,18 @@
+groups:
+  Clusters:
+    description: Manage clusters.
+    mainEntity: Cluster
+    entities:
+      Cluster:
+        description: Manage one cluster.
+        crud:
+          create: createGroupCluster
+          read: getGroupCluster
+          delete: deleteGroupCluster
+        actions:
+          getStatus: getGroupClusterStatus
+        components:
+          AdvancedConfiguration:
+            description: Tune a cluster.
+            actions:
+              read: getGroupClusterProcessArgs

@@ -40,7 +40,7 @@ impl Fix for AllOfRefRequired {
     }
 
     fn apply(&self, spec: &mut Value) {
-        for pointer in pointers(spec, "$..[?@.allOf]") {
+        for pointer in pointers(spec, |schema| schema.contains_key("allOf")) {
             let Some(Value::Object(schema)) = spec.pointer(&pointer) else {
                 continue;
             };

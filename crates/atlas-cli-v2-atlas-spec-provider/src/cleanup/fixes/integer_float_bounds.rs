@@ -1,12 +1,11 @@
-use std::ops::Range;
-
 use serde_json::Value;
 
-use crate::cleanup::{Fix, pointer::pointers};
+use crate::cleanup::{
+    Fix,
+    pointer::{is_integer, pointers},
+};
 
 const BOUNDS: [&str; 2] = ["minimum", "maximum"];
-/// The floats that `as i64` converts without clamping.
-const I64_RANGE: Range<f64> = -9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0;
 
 /// Rewrites a whole-number `minimum` or `maximum` of an integer schema from a float
 /// to an integer.
@@ -31,7 +30,7 @@ impl Fix for IntegerFloatBounds {
     }
 
     fn apply(&self, spec: &mut Value) {
-        for pointer in pointers(spec, "$..[?@.type == 'integer']") {
+        for pointer in pointers(spec, is_integer) {
             for bound in BOUNDS {
                 if let Some(bound) = spec.pointer_mut(&format!("{pointer}/{bound}"))
                     && let Some(whole_number) = whole_number(bound)
@@ -46,7 +45,12 @@ impl Fix for IntegerFloatBounds {
 /// The value of a float bound that has no fractional part and fits in an `i64`.
 fn whole_number(bound: &Value) -> Option<i64> {
     let float = bound.as_f64().filter(|_| bound.is_f64())?;
-    (float.fract() == 0.0 && I64_RANGE.contains(&float)).then_some(float as i64)
+    if float.fract() != 0.0 {
+        return None;
+    }
+    // The standard library has no checked conversion from `f64` to `i64`. All
+    // digits of a whole float are exact, and parsing rejects what does not fit.
+    format!("{float:.0}").parse().ok()
 }
 
 #[cfg(test)]

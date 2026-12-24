@@ -18,9 +18,10 @@ expression: "parameterized_path(\"path_action_parameter\").unwrap()"
     },
     {
       "Parameter": {
-        "description": "Unique 24-hexadecimal digit string that identifies your project.",
         "name": "groupId",
-        "required": true
+        "description": "Unique 24-hexadecimal digit string that identifies your project.",
+        "required": true,
+        "kind": "String"
       }
     },
     {
@@ -28,9 +29,10 @@ expression: "parameterized_path(\"path_action_parameter\").unwrap()"
     },
     {
       "Parameter": {
-        "description": "Unique 24-hexadecimal digit string that identifies the dashboard.",
         "name": "dashboardId",
-        "required": true
+        "description": "Unique 24-hexadecimal digit string that identifies the dashboard.",
+        "required": true,
+        "kind": "String"
       }
     }
   ],

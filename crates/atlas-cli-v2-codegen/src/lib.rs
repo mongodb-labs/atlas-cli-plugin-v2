@@ -25,3 +25,17 @@
         clippy::as_conversions
     )
 )]
+
+// Lets `tests/common` name this crate the same way in unit tests.
+#[cfg(test)]
+extern crate self as atlas_cli_v2_codegen;
+
+mod command_name;
+mod config;
+mod from_hierarchy;
+pub mod ir;
+mod operation_ids;
+#[cfg(test)]
+mod test_support;
+
+pub use config::Config;

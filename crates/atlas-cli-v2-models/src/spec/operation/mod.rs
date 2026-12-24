@@ -4,7 +4,6 @@ use openapiv3_resolve::indexmap::IndexMap;
 use openapiv3_resolve::openapiv3::{self, OpenAPI, StatusCode};
 use openapiv3_resolve::{
     ResolveError, ResolveOptionalWithOpenAPI, ResolveWithOpenAPI, ResolvedOperation,
-    ResolvedParameter, Shared,
 };
 use serde::{Deserialize, Serialize};
 
@@ -15,14 +14,23 @@ use crate::versioned_mediatype::{
     MediaType, Version, VersionedAcceptHeader, VersionedAcceptHeaderParseError,
 };
 
+mod header_name;
 mod headers;
 mod parameter;
 mod path;
+mod path_template;
 mod version;
 
-use headers::{Headers, HeadersTryNewError};
-use path::{ParameterizedPath, ParameterizedPathTryNewError};
-use version::{OperationVersion, OperationVersionTryNewError};
+pub use header_name::{HeaderName, HeaderNameError};
+pub use headers::Headers;
+pub use parameter::{Parameter, QueryParameter};
+pub use path::{ParameterizedPath, Part};
+pub use path_template::Suffix;
+pub use version::OperationVersion;
+
+use headers::HeadersTryNewError;
+use path::ParameterizedPathTryNewError;
+use version::OperationVersionTryNewError;
 
 /// The media types of one or more `content` maps, per API version.
 type VersionedContent<'a> = BTreeMap<Version, BTreeMap<MediaType, &'a openapiv3::MediaType>>;
@@ -69,17 +77,19 @@ impl Operation {
                 .map_err(OperationTryNewError::InvalidOperationId)?,
         };
 
+        let parameters = resolve_parameters(operation.source, operation.openapi)?;
+
         // The CLI does not support cookie parameters.
         // Throw an Err if we encounter one.
-        reject_cookie_parameters(&operation.resolved.parameters)?;
+        reject_cookie_parameters(&parameters)?;
 
         // Group requests and responses per version
         let versions = versions(operation.source, operation.openapi)?;
 
-        let path = ParameterizedPath::try_new(path, &operation.resolved.parameters)
+        let path = ParameterizedPath::try_new(path, &parameters, operation.openapi)
             .map_err(OperationTryNewError::InvalidPath)?;
 
-        let headers = Headers::try_new(&operation.resolved.parameters)
+        let headers = Headers::try_new(&parameters, operation.openapi)
             .map_err(OperationTryNewError::InvalidHeaders)?;
 
         Ok(Self {
@@ -93,13 +103,25 @@ impl Operation {
     }
 }
 
+/// The parameters of an operation, with references followed.
+fn resolve_parameters<'a>(
+    operation: &'a openapiv3::Operation,
+    openapi: &'a OpenAPI,
+) -> Result<Vec<&'a openapiv3::Parameter>, ResolveError> {
+    operation
+        .parameters
+        .iter()
+        .map(|parameter| parameter.resolve(openapi))
+        .collect()
+}
+
 /// The CLI never sends or reads cookies parameters
 /// Returns an OperationTryNewError::UnsupportedCookieParameter when we find cookie parameters
 fn reject_cookie_parameters(
-    parameters: &[Shared<ResolvedParameter>],
+    parameters: &[&openapiv3::Parameter],
 ) -> Result<(), OperationTryNewError> {
     for parameter in parameters {
-        if let ResolvedParameter::Cookie { parameter_data, .. } = &**parameter {
+        if let openapiv3::Parameter::Cookie { parameter_data, .. } = parameter {
             return Err(OperationTryNewError::UnsupportedCookieParameter(
                 parameter_data.name.clone(),
             ));
@@ -166,14 +188,16 @@ fn response_bodies<'a>(
             continue;
         }
         for (version, media_types) in versioned_content(&response.resolve(openapi)?.content)? {
-            // A response without a schema has no body (a `204`): it must not
-            // overwrite the schema of an earlier 2xx response that shares its
-            // media type.
-            response_bodies.entry(version).or_default().extend(
-                media_types
-                    .into_iter()
-                    .filter(|(_, media)| media.schema.is_some()),
-            );
+            let bodies = response_bodies.entry(version).or_default();
+            for (media_type, media) in media_types {
+                // A response without a schema (a `204`) must not overwrite
+                // the schema of another 2xx response with its media type.
+                if media.schema.is_some() {
+                    bodies.insert(media_type, media);
+                } else {
+                    bodies.entry(media_type).or_insert(media);
+                }
+            }
         }
     }
     Ok(response_bodies)
