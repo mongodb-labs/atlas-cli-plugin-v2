@@ -697,3 +697,67 @@ fn renders_create_group_tags() {
 
     insta::assert_json_snapshot!(output);
 }
+
+#[test]
+fn rejects_privileges_with_empty_or_extra_parts() {
+    // Review feedback: FIND@, FIND@db., FIND@.coll, and FIND@a@b used to
+    // render malformed resources instead of failing.
+    let template = Template::parse(include_str!(
+        "../templates/createGroupCustomDbRoleRole_privileges.ncl"
+    ))
+    .expect("parse the custom role template");
+    for bad in ["FIND@", "FIND@db.", "FIND@.coll", "FIND@a@b", "@db.coll"] {
+        let inputs = template
+            .parse_inputs(&[format!("privilege={bad}")])
+            .expect("parse inputs");
+        let error = template
+            .render(&inputs, None)
+            .expect_err(&format!("privilege `{bad}` should not render"));
+        assert!(
+            matches!(error, atlas_cli_v2_templates::RenderError::Nickel { .. }),
+            "privilege `{bad}`: {error:?}"
+        );
+    }
+}
+
+#[test]
+fn keeps_dots_in_the_collection_name() {
+    // Review feedback: collection names may contain dots; only the first dot
+    // separates the database from the collection.
+    let template = Template::parse(include_str!(
+        "../templates/createGroupCustomDbRoleRole_privileges.ncl"
+    ))
+    .expect("parse the custom role template");
+    let inputs = template
+        .parse_inputs(&["privilege=FIND@db.fs.files".to_owned()])
+        .expect("parse inputs");
+    let output = template
+        .render(&inputs, None)
+        .expect("render custom role request");
+    assert_eq!(
+        output["request"]["actions"][0]["resources"][0],
+        serde_json::json!({ "db": "db", "collection": "fs.files" })
+    );
+}
+
+#[test]
+fn access_list_object_request_merges_into_every_entry() {
+    // Review feedback: an object request (auto-generated scalar flags such as
+    // --comment, or a file object) used to be dropped silently; it now merges
+    // into every entry.
+    let template = Template::parse(include_str!(
+        "../templates/createGroupAccessListEntry_entries.ncl"
+    ))
+    .expect("parse the access list template");
+    let inputs = template
+        .parse_inputs(&["entry=1.2.3.4".to_owned()])
+        .expect("parse inputs");
+    let file = serde_json::json!({ "request": { "comment": "lab machine" } });
+    let output = template
+        .render(&inputs, Some(&file))
+        .expect("render access list request");
+    assert_eq!(
+        output["request"],
+        serde_json::json!([{ "ipAddress": "1.2.3.4", "comment": "lab machine" }])
+    );
+}

@@ -17,23 +17,43 @@ let command_input = import "nickelfs://command_input.json" in
           actions | default =
             std.array.map
               (fun privilege =>
+                # Nickel's split drops trailing empty parts, so a round-trip
+                # join is the reliable way to catch separators with nothing
+                # after them (`FIND@`, `FIND@db.`).
                 let parts = std.string.split "@" privilege in
-                if std.array.at 0 parts == "" then
+                if std.string.join "@" parts != privilege
+                   || std.array.length parts == 2
+                      && (std.array.at 0 parts == "" || std.array.at 1 parts == "")
+                   || std.array.length parts > 2 then
                   std.fail
                     "privilege `%{privilege}` must be in `action@database.collection` format, e.g. `FIND@databaseName.collectionName`; a bare `action` applies cluster-wide"
                 else if std.array.length parts == 1 then
                   { action = privilege, resources = [{}] }
                 else
                   let scope = std.string.split "." (std.array.at 1 parts) in
-                  if std.array.length scope == 2 then
+                  if std.string.join "." scope != std.array.at 1 parts
+                     || std.array.length scope == 2
+                        && (std.array.at 0 scope == "" || std.array.at 1 scope == "")
+                     || std.array.at 0 scope == ""
+                     || std.array.last scope == "" then
+                    std.fail
+                      "privilege `%{privilege}` names an empty database or collection: use `action@databaseName` or `action@databaseName.collectionName`"
+                  else if std.array.length scope == 1 then
                     {
                       action = std.array.at 0 parts,
-                      resources = [{ db = std.array.at 0 scope, collection = std.array.at 1 scope }],
+                      resources = [{ db = std.array.at 0 scope }],
                     }
                   else
                     {
                       action = std.array.at 0 parts,
-                      resources = [{ db = std.array.at 1 parts }],
+                      resources = [
+                        {
+                          db = std.array.at 0 scope,
+                          # collection names may contain dots (e.g. fs.files),
+                          # so only the first dot splits db from collection
+                          collection = std.string.join "." (std.array.drop_first scope),
+                        },
+                      ],
                     })
               input.privilege,
         }

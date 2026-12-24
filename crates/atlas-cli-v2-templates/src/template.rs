@@ -253,13 +253,14 @@ fn validate_outputs(record: &RecordData, source_name: &str) -> Result<(), ParseE
             ));
         }
         // Some operations POST an array of objects (access-list entries), so
-        // the request output may be a record or such an array. Only the shape
-        // is checked here: at spine time the array's items are unevaluated, so
-        // the render-time validation checks they are records.
-        let value_kind_ok = field
-            .value
-            .as_ref()
-            .is_some_and(|value| value.as_record().is_some() || value.as_array().is_some());
+        // the request output may be a record or such an array; the parameter
+        // outputs must be records. Only the shape is checked here: at spine
+        // time an array's items are unevaluated, so the render-time validation
+        // checks they are records.
+        let allows_array = output == "request";
+        let value_kind_ok = field.value.as_ref().is_some_and(|value| {
+            value.as_record().is_some() || (allows_array && value.as_array().is_some())
+        });
         if !value_kind_ok {
             return Err(ParseError::validation(
                 source_name,
@@ -646,6 +647,23 @@ mod tests {
 }
 "#;
         assert!(Template::parse(source).is_ok());
+    }
+
+    #[test]
+    fn rejects_array_parameter_outputs() {
+        // Review feedback: the array allowance is for request bodies only;
+        // url and query parameters must be records at parse time too.
+        for field in ["url_parameters", "query_parameters"] {
+            let source = replacing(
+                MINIMAL,
+                &format!("  {field} = {{}},"),
+                &format!("  {field} = [1],"),
+            );
+            assert!(
+                Template::parse(&source).is_err(),
+                "{field} accepted an array"
+            );
+        }
     }
 
     #[test]
