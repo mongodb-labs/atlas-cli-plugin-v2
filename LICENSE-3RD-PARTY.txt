@@ -5052,7 +5052,7 @@ limitations under the License.
         - target-tuple 1.0.2 (https://github.com/dtolnay/target-tuple)
         - thiserror-impl 2.0.21 (https://github.com/dtolnay/thiserror)
         - thiserror 2.0.21 (https://github.com/dtolnay/thiserror)
-        - trybuild 1.0.127 (https://github.com/dtolnay/trybuild)
+        - trybuild 1.0.128 (https://github.com/dtolnay/trybuild)
         - unicode-ident 1.0.27 (https://github.com/dtolnay/unicode-ident)
         - utf8-zero 0.8.1 (https://github.com/algesten/utf8-zero)
         - utf8parse 0.2.2 (https://github.com/alacritty/vte)
