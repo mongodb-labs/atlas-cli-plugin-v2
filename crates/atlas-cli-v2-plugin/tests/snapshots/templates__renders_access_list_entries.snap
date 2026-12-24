@@ -1,0 +1,20 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": [
+    {
+      "comment": "lab machine",
+      "ipAddress": "192.168.1.15"
+    },
+    {
+      "cidrBlock": "192.168.1.0/24",
+      "comment": "lab machine"
+    }
+  ],
+  "url_parameters": {
+    "groupId": "32b6e34b3d91647abb20e7b8"
+  }
+}

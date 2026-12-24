@@ -1,0 +1,36 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "clusterType": "REPLICASET",
+    "mongoDBMajorVersion": "8.0",
+    "name": "Cluster0",
+    "replicationSpecs": [
+      {
+        "regionConfigs": [
+          {
+            "electableSpecs": {
+              "instanceSize": "M10",
+              "nodeCount": 3
+            },
+            "priority": 7,
+            "providerName": "AWS",
+            "regionName": "US_EAST_1"
+          }
+        ]
+      }
+    ],
+    "tags": [
+      {
+        "key": "env",
+        "value": "prod"
+      }
+    ]
+  },
+  "url_parameters": {
+    "groupId": "32b6e34b3d91647abb20e7b8"
+  }
+}

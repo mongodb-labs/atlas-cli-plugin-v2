@@ -1,0 +1,27 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "enabled": true,
+    "eventTypeName": "OUTSIDE_METRIC_THRESHOLD",
+    "matchers": [
+      {
+        "fieldName": "TYPE_NAME",
+        "operator": "EQUALS",
+        "value": "PRIMARY"
+      }
+    ],
+    "metricThreshold": {
+      "metricName": "DISK_UTIL",
+      "operator": ">",
+      "threshold": 90,
+      "units": "RAW"
+    }
+  },
+  "url_parameters": {
+    "groupId": "32b6e34b3d91647abb20e7b8"
+  }
+}
