@@ -36,7 +36,7 @@ impl Fix for OneOfWithProperties {
     }
 
     fn apply(&self, spec: &mut Value) {
-        for pointer in pointers(spec, "$..[?@.oneOf]") {
+        for pointer in pointers(spec, |schema| schema.contains_key("oneOf")) {
             if let Some(Value::Object(schema)) = spec.pointer_mut(&pointer)
                 && has_properties_next_to_one_of(schema)
             {

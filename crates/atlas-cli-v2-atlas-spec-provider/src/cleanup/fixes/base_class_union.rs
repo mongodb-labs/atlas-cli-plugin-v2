@@ -232,7 +232,7 @@ pub(super) fn count_extending(value: &Value, reference: &str) -> usize {
             .iter()
             .map(|value| count_extending(value, reference))
             .sum(),
-        _ => 0,
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => 0,
     }
 }
 

@@ -2,7 +2,10 @@ use openapiv3::AnySchema;
 use serde_json::{Map, Value};
 
 use super::any_schema::any_schema;
-use crate::cleanup::{Fix, pointer::pointers};
+use crate::cleanup::{
+    Fix,
+    pointer::{is_integer, pointers},
+};
 
 /// Removes `pattern` from an integer schema.
 ///
@@ -26,7 +29,9 @@ impl Fix for IntegerPattern {
     }
 
     fn apply(&self, spec: &mut Value) {
-        for pointer in pointers(spec, "$..[?@.type == 'integer' && @.pattern]") {
+        for pointer in pointers(spec, |schema| {
+            is_integer(schema) && schema.contains_key("pattern")
+        }) {
             if let Some(Value::Object(schema)) = spec.pointer_mut(&pointer)
                 && has_pattern_only(schema)
             {
