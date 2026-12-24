@@ -11,6 +11,7 @@ atlas-cli-v2-models = { path = "../atlas-cli-v2-models" }
 heck.workspace = true
 nutype.workspace = true
 schemars.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

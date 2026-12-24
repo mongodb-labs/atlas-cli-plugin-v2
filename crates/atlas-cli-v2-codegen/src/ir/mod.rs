@@ -22,7 +22,7 @@ mod value_count;
 
 pub use crate::command_name::{CommandName, CommandNameError};
 pub use crate::from_hierarchy::{CommandsError, DescriptionError};
-pub use body::Body;
+pub use body::{Body, BodyError};
 pub use body_flag::BodyFlag;
 pub use cli::{Cli, CliError, ValidationError};
 pub use component::{Component, ComponentError, ComponentFromHierarchyError};
@@ -31,7 +31,7 @@ pub use entity::{Entity, EntityError, EntityFromHierarchyError};
 pub use enum_values::{EnumValues, EnumValuesError};
 pub use flag_kind::FlagKind;
 pub use group::{Group, GroupError, GroupFromHierarchyError};
-pub use operation::{Operation, OperationError};
+pub use operation::{Operation, OperationError, OperationFromSpecError};
 pub use operation_child::OperationChild;
 pub use operation_versions::{OperationVersions, OperationVersionsError};
 pub use property_path::{PropertyPath, PropertyPathError};

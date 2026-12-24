@@ -110,14 +110,124 @@ Cli {
                                                     schema: Schema(
                                                         Object {
                                                             "properties": Object {
-                                                                "name": Object {
+                                                                "backup": Object {
+                                                                    "properties": Object {
+                                                                        "enabled": Object {
+                                                                            "type": String("boolean"),
+                                                                        },
+                                                                    },
+                                                                    "type": Array [
+                                                                        String("object"),
+                                                                        String("null"),
+                                                                    ],
+                                                                },
+                                                                "clusterType": Object {
+                                                                    "enum": Array [
+                                                                        String("REPLICASET"),
+                                                                        String("SHARDED"),
+                                                                    ],
                                                                     "type": String("string"),
                                                                 },
+                                                                "labels": Object {
+                                                                    "items": Object {
+                                                                        "properties": Object {
+                                                                            "key": Object {
+                                                                                "type": String("string"),
+                                                                            },
+                                                                        },
+                                                                        "type": String("object"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
+                                                                "name": Object {
+                                                                    "description": String("The name of the cluster."),
+                                                                    "type": String("string"),
+                                                                },
+                                                                "tags": Object {
+                                                                    "items": Object {
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
                                                             },
+                                                            "required": Array [
+                                                                String("name"),
+                                                            ],
                                                             "type": String("object"),
                                                         },
                                                     ),
-                                                    flags: [],
+                                                    flags: [
+                                                        BodyFlag {
+                                                            path: PropertyPath(
+                                                                [
+                                                                    NonEmptyString(
+                                                                        "backup",
+                                                                    ),
+                                                                    NonEmptyString(
+                                                                        "enabled",
+                                                                    ),
+                                                                ],
+                                                            ),
+                                                            description: None,
+                                                            required: false,
+                                                            kind: Boolean,
+                                                            value_count: One,
+                                                        },
+                                                        BodyFlag {
+                                                            path: PropertyPath(
+                                                                [
+                                                                    NonEmptyString(
+                                                                        "clusterType",
+                                                                    ),
+                                                                ],
+                                                            ),
+                                                            description: None,
+                                                            required: false,
+                                                            kind: Enum(
+                                                                EnumValues(
+                                                                    [
+                                                                        NonEmptyString(
+                                                                            "REPLICASET",
+                                                                        ),
+                                                                        NonEmptyString(
+                                                                            "SHARDED",
+                                                                        ),
+                                                                    ],
+                                                                ),
+                                                            ),
+                                                            value_count: One,
+                                                        },
+                                                        BodyFlag {
+                                                            path: PropertyPath(
+                                                                [
+                                                                    NonEmptyString(
+                                                                        "name",
+                                                                    ),
+                                                                ],
+                                                            ),
+                                                            description: Some(
+                                                                NonEmptyString(
+                                                                    "The name of the cluster.",
+                                                                ),
+                                                            ),
+                                                            required: true,
+                                                            kind: String,
+                                                            value_count: One,
+                                                        },
+                                                        BodyFlag {
+                                                            path: PropertyPath(
+                                                                [
+                                                                    NonEmptyString(
+                                                                        "tags",
+                                                                    ),
+                                                                ],
+                                                            ),
+                                                            description: None,
+                                                            required: false,
+                                                            kind: String,
+                                                            value_count: Many,
+                                                        },
+                                                    ],
                                                 },
                                             ),
                                             responses: {
@@ -125,10 +235,52 @@ Cli {
                                                     Schema(
                                                         Object {
                                                             "properties": Object {
-                                                                "name": Object {
+                                                                "backup": Object {
+                                                                    "properties": Object {
+                                                                        "enabled": Object {
+                                                                            "type": String("boolean"),
+                                                                        },
+                                                                    },
+                                                                    "type": Array [
+                                                                        String("object"),
+                                                                        String("null"),
+                                                                    ],
+                                                                },
+                                                                "clusterType": Object {
+                                                                    "enum": Array [
+                                                                        String("REPLICASET"),
+                                                                        String("SHARDED"),
+                                                                    ],
                                                                     "type": String("string"),
                                                                 },
+                                                                "id": Object {
+                                                                    "type": String("string"),
+                                                                },
+                                                                "labels": Object {
+                                                                    "items": Object {
+                                                                        "properties": Object {
+                                                                            "key": Object {
+                                                                                "type": String("string"),
+                                                                            },
+                                                                        },
+                                                                        "type": String("object"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
+                                                                "name": Object {
+                                                                    "description": String("The name of the cluster."),
+                                                                    "type": String("string"),
+                                                                },
+                                                                "tags": Object {
+                                                                    "items": Object {
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
                                                             },
+                                                            "required": Array [
+                                                                String("name"),
+                                                            ],
                                                             "type": String("object"),
                                                         },
                                                     ),
@@ -335,10 +487,52 @@ Cli {
                                                     Schema(
                                                         Object {
                                                             "properties": Object {
-                                                                "name": Object {
+                                                                "backup": Object {
+                                                                    "properties": Object {
+                                                                        "enabled": Object {
+                                                                            "type": String("boolean"),
+                                                                        },
+                                                                    },
+                                                                    "type": Array [
+                                                                        String("object"),
+                                                                        String("null"),
+                                                                    ],
+                                                                },
+                                                                "clusterType": Object {
+                                                                    "enum": Array [
+                                                                        String("REPLICASET"),
+                                                                        String("SHARDED"),
+                                                                    ],
                                                                     "type": String("string"),
                                                                 },
+                                                                "id": Object {
+                                                                    "type": String("string"),
+                                                                },
+                                                                "labels": Object {
+                                                                    "items": Object {
+                                                                        "properties": Object {
+                                                                            "key": Object {
+                                                                                "type": String("string"),
+                                                                            },
+                                                                        },
+                                                                        "type": String("object"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
+                                                                "name": Object {
+                                                                    "description": String("The name of the cluster."),
+                                                                    "type": String("string"),
+                                                                },
+                                                                "tags": Object {
+                                                                    "items": Object {
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "type": String("array"),
+                                                                },
                                                             },
+                                                            "required": Array [
+                                                                String("name"),
+                                                            ],
                                                             "type": String("object"),
                                                         },
                                                     ),
@@ -457,10 +651,52 @@ Cli {
                                                 Schema(
                                                     Object {
                                                         "properties": Object {
-                                                            "name": Object {
+                                                            "backup": Object {
+                                                                "properties": Object {
+                                                                    "enabled": Object {
+                                                                        "type": String("boolean"),
+                                                                    },
+                                                                },
+                                                                "type": Array [
+                                                                    String("object"),
+                                                                    String("null"),
+                                                                ],
+                                                            },
+                                                            "clusterType": Object {
+                                                                "enum": Array [
+                                                                    String("REPLICASET"),
+                                                                    String("SHARDED"),
+                                                                ],
                                                                 "type": String("string"),
                                                             },
+                                                            "id": Object {
+                                                                "type": String("string"),
+                                                            },
+                                                            "labels": Object {
+                                                                "items": Object {
+                                                                    "properties": Object {
+                                                                        "key": Object {
+                                                                            "type": String("string"),
+                                                                        },
+                                                                    },
+                                                                    "type": String("object"),
+                                                                },
+                                                                "type": String("array"),
+                                                            },
+                                                            "name": Object {
+                                                                "description": String("The name of the cluster."),
+                                                                "type": String("string"),
+                                                            },
+                                                            "tags": Object {
+                                                                "items": Object {
+                                                                    "type": String("string"),
+                                                                },
+                                                                "type": String("array"),
+                                                            },
                                                         },
+                                                        "required": Array [
+                                                            String("name"),
+                                                        ],
                                                         "type": String("object"),
                                                     },
                                                 ),
@@ -587,10 +823,52 @@ Cli {
                                                         Schema(
                                                             Object {
                                                                 "properties": Object {
-                                                                    "name": Object {
+                                                                    "backup": Object {
+                                                                        "properties": Object {
+                                                                            "enabled": Object {
+                                                                                "type": String("boolean"),
+                                                                            },
+                                                                        },
+                                                                        "type": Array [
+                                                                            String("object"),
+                                                                            String("null"),
+                                                                        ],
+                                                                    },
+                                                                    "clusterType": Object {
+                                                                        "enum": Array [
+                                                                            String("REPLICASET"),
+                                                                            String("SHARDED"),
+                                                                        ],
                                                                         "type": String("string"),
                                                                     },
+                                                                    "id": Object {
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "labels": Object {
+                                                                        "items": Object {
+                                                                            "properties": Object {
+                                                                                "key": Object {
+                                                                                    "type": String("string"),
+                                                                                },
+                                                                            },
+                                                                            "type": String("object"),
+                                                                        },
+                                                                        "type": String("array"),
+                                                                    },
+                                                                    "name": Object {
+                                                                        "description": String("The name of the cluster."),
+                                                                        "type": String("string"),
+                                                                    },
+                                                                    "tags": Object {
+                                                                        "items": Object {
+                                                                            "type": String("string"),
+                                                                        },
+                                                                        "type": String("array"),
+                                                                    },
                                                                 },
+                                                                "required": Array [
+                                                                    String("name"),
+                                                                ],
                                                                 "type": String("object"),
                                                             },
                                                         ),

@@ -125,5 +125,17 @@ components:
   schemas:
     Cluster:
       type: object
+      required: [name]
       properties:
-        name: { type: string }
+        id: { type: string, readOnly: true }
+        name: { type: string, description: The name of the cluster. }
+        clusterType: { type: string, enum: [REPLICASET, SHARDED] }
+        tags: { type: array, items: { type: string } }
+        backup:
+          type: object
+          nullable: true
+          properties:
+            enabled: { type: boolean }
+        labels:
+          type: array
+          items: { type: object, properties: { key: { type: string } } }

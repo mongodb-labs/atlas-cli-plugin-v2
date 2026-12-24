@@ -4,7 +4,7 @@ use atlas_cli_v2_models::spec::OperationVersion;
 use atlas_cli_v2_models::versioned_mediatype::MediaType;
 use schemars::Schema;
 
-use super::Body;
+use super::{Body, BodyError};
 
 /// What one API version of an operation sends and receives.
 #[derive(Debug, Clone, PartialEq)]
@@ -15,11 +15,17 @@ pub struct OperationChild {
     pub responses: BTreeMap<MediaType, Option<Schema>>,
 }
 
-impl From<&OperationVersion> for OperationChild {
-    fn from(version: &OperationVersion) -> Self {
-        Self {
-            request: version.request_body.as_ref().map(Body::from),
+impl TryFrom<&OperationVersion> for OperationChild {
+    type Error = BodyError;
+
+    fn try_from(version: &OperationVersion) -> Result<Self, Self::Error> {
+        Ok(Self {
+            request: version
+                .request_body
+                .as_ref()
+                .map(Body::try_from)
+                .transpose()?,
             responses: version.response_bodies.clone(),
-        }
+        })
     }
 }

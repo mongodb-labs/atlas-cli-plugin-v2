@@ -1,0 +1,158 @@
+# A request body schema as the spec conversion writes it, with one property per
+# case of the flag derivation. The properties are named after their case.
+# A case that gets no flag says so. `tests/body.rs` has a test for each one.
+type: object
+required: [string, requiredObject, requiredInAllOf]
+properties:
+  # Scalars
+  string: { type: string, description: A description. }
+  emptyDescription: { type: string, description: "" }
+  integer: { type: integer }
+  number: { type: number }
+  boolean: { type: boolean }
+  stringEnum: { type: string, enum: [B, A] }
+  integerEnum: { type: integer, enum: [1, 2] }
+  enumWithoutType: { enum: [A, B] }
+  mixedEnumWithoutType: { enum: [A, 1] } # no flag
+  anything: {} # no flag
+  # Arrays
+  stringArray: { type: array, items: { type: string } }
+  integerArray: { type: array, items: { type: integer } }
+  numberArray: { type: array, items: { type: number } }
+  booleanArray: { type: array, items: { type: boolean } }
+  enumArray: { type: array, items: { type: string, enum: [A, B] } }
+  nullableItemArray: { type: array, items: { type: [string, "null"] } }
+  allOfItemArray: { type: array, items: { allOf: [{ type: string }] } }
+  objectArray: # no flag
+    type: array
+    items: { type: object, properties: { a: { type: string } } }
+  nestedArray: # no flag
+    type: array
+    items: { type: array, items: { type: string } }
+  unionItemArray: # no flag
+    type: array
+    items: { oneOf: [{ type: string }, { type: integer }] }
+  arrayWithoutItems: { type: array } # no flag
+  # Null
+  nullableString: { type: [string, "null"] }
+  nullFirst: { type: ["null", integer] }
+  nullableEnum: { type: [string, "null"], enum: [A, null] }
+  nullableEnumWithoutType: { enum: [A, null] }
+  nullableArray: { type: [array, "null"], items: { type: string } }
+  nullableAnyOf: { anyOf: [{ type: boolean }, { type: "null" }] }
+  nullFirstAnyOf: { anyOf: [{ type: "null" }, { type: boolean }] }
+  nullableOneOf: { oneOf: [{ type: boolean }, { type: "null" }] }
+  nullableAllOf:
+    anyOf: [{ allOf: [{ type: string }] }, { type: "null" }]
+    description: Outer description.
+  onlyNull: { type: "null" } # no flag
+  # Objects
+  object:
+    type: object
+    properties:
+      leaf: { type: string }
+      deeper: { type: object, properties: { leaf: { type: integer } } }
+      list: { type: array, items: { type: object } } # no flag
+  requiredObject:
+    type: object
+    required: [requiredLeaf]
+    properties:
+      requiredLeaf: { type: string }
+      optionalLeaf: { type: string }
+  optionalObject:
+    type: object
+    required: [requiredLeaf]
+    properties:
+      requiredLeaf: { type: string } # optional, the object is
+  nullableObject:
+    type: [object, "null"]
+    properties: { leaf: { type: string } }
+  objectWithoutType: { properties: { leaf: { type: string } } }
+  freeFormObject: # no flag
+    type: object
+    additionalProperties: { type: string }
+  # A component that contains itself, as the conversion writes it: expanded
+  # once, and only where it appears inside itself is it still a reference.
+  recursive:
+    type: object
+    properties:
+      name: { type: string }
+      parent: { $ref: "#/$defs/Node" } # no flag
+      children: { type: array, items: { $ref: "#/$defs/Node" } } # no flag
+  # Unions
+  severalTypes: { type: [integer, string] } # no flag
+  anyOf: { anyOf: [{ type: string }, { type: integer }] } # no flag
+  oneOf: { oneOf: [{ type: string }, { type: integer }] } # no flag
+  nullableUnion: # no flag
+    anyOf: [{ type: string }, { type: integer }, { type: "null" }]
+  objectUnion: # no flag
+    oneOf: [{ type: object, properties: { a: { type: string } } }]
+  # allOf
+  wrappedInAllOf: { allOf: [{ type: string, description: Inner. }] }
+  enumsInAllOf:
+    type: string
+    allOf: [{ enum: [A, B] }, { enum: [B, C] }]
+  mergedObject:
+    allOf:
+      - type: object
+        properties: { first: { type: string } }
+      - required: [first]
+        properties: { second: { type: string } }
+  # A reference with siblings is left as an allOf with the siblings next to it.
+  requiredOnTheWrapper:
+    allOf: [{ type: object, properties: { leaf: { type: string } } }]
+    required: [leaf]
+  # A nullable reference to an object.
+  nullableReferenceToObject:
+    anyOf:
+      - allOf: [{ type: object, required: [leaf], properties: { leaf: { type: string } } }]
+      - { type: "null" }
+  # Nested allOf and unions
+  nestedAllOf:
+    allOf:
+      - allOf:
+          - type: object
+            properties: { inner: { type: string } }
+      - properties: { outer: { type: string } }
+  propertySplitOverAllOf:
+    allOf:
+      - properties: { child: { type: object, properties: { a: { type: string } } } }
+      - properties: { child: { type: object, properties: { b: { type: string } } } }
+  oneOfInAllOf:
+    allOf:
+      - type: object
+        properties: { shared: { type: string } }
+        oneOf: [{ properties: { branch: { type: string } } }]
+  nestedOneOfInAllOf:
+    allOf:
+      - allOf:
+          - properties: { shared: { type: string } }
+            oneOf: [{ properties: { branch: { type: string } } }]
+  anyOfInAllOf:
+    allOf:
+      - properties: { kept: { type: string } }
+      - anyOf: # adds nothing
+          - properties: { a: { type: string } }
+          - properties: { b: { type: string } }
+  nullableAnyOfInAllOf:
+    allOf:
+      - anyOf:
+          - properties: { leaf: { type: string } }
+          - { type: "null" }
+  allOfInNullableAnyOf:
+    anyOf:
+      - allOf: [{ properties: { a: { type: string } } }, { properties: { b: { type: string } } }]
+      - { type: "null" }
+allOf:
+  - required: [fromAllOf]
+    properties: { fromAllOf: { type: string } }
+  - properties: { requiredInAllOf: { type: string } }
+  - properties: { sharedAtTheRoot: { type: string } }
+    oneOf: [{ properties: { rootBranch: { type: string } } }]
+$defs:
+  Node:
+    type: object
+    properties:
+      name: { type: string }
+      parent: { $ref: "#/$defs/Node" }
+      children: { type: array, items: { $ref: "#/$defs/Node" } }

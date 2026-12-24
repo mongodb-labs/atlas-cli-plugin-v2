@@ -8,6 +8,16 @@ use nutype::nutype;
 )]
 pub struct PropertyPath(Vec<NonEmptyString>);
 
+impl PropertyPath {
+    /// The path of the property `name` of the object at `parent`.
+    #[expect(clippy::expect_used, reason = "the path ends with `name`")]
+    pub(super) fn child(parent: &[NonEmptyString], name: NonEmptyString) -> Self {
+        let mut names = parent.to_vec();
+        names.push(name);
+        Self::try_new(names).expect("a path with a name is not empty")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
