@@ -4,7 +4,6 @@ use openapiv3_resolve::indexmap::IndexMap;
 use openapiv3_resolve::openapiv3::{self, OpenAPI, StatusCode};
 use openapiv3_resolve::{
     ResolveError, ResolveOptionalWithOpenAPI, ResolveWithOpenAPI, ResolvedOperation,
-    ResolvedParameter, Shared,
 };
 use serde::{Deserialize, Serialize};
 
@@ -15,13 +14,18 @@ use crate::versioned_mediatype::{
     MediaType, Version, VersionedAcceptHeader, VersionedAcceptHeaderParseError,
 };
 
+mod header_name;
 mod headers;
 mod parameter;
 mod path;
+mod path_template;
 mod version;
 
+pub use header_name::{HeaderName, HeaderNameError};
 pub use headers::Headers;
-pub use path::ParameterizedPath;
+pub use parameter::{Parameter, QueryParameter};
+pub use path::{ParameterizedPath, Part};
+pub use path_template::Suffix;
 pub use version::OperationVersion;
 
 use headers::HeadersTryNewError;
@@ -73,17 +77,19 @@ impl Operation {
                 .map_err(OperationTryNewError::InvalidOperationId)?,
         };
 
+        let parameters = resolve_parameters(operation.source, operation.openapi)?;
+
         // The CLI does not support cookie parameters.
         // Throw an Err if we encounter one.
-        reject_cookie_parameters(&operation.resolved.parameters)?;
+        reject_cookie_parameters(&parameters)?;
 
         // Group requests and responses per version
         let versions = versions(operation.source, operation.openapi)?;
 
-        let path = ParameterizedPath::try_new(path, &operation.resolved.parameters)
+        let path = ParameterizedPath::try_new(path, &parameters, operation.openapi)
             .map_err(OperationTryNewError::InvalidPath)?;
 
-        let headers = Headers::try_new(&operation.resolved.parameters)
+        let headers = Headers::try_new(&parameters, operation.openapi)
             .map_err(OperationTryNewError::InvalidHeaders)?;
 
         Ok(Self {
@@ -97,13 +103,25 @@ impl Operation {
     }
 }
 
+/// The parameters of an operation, with references followed.
+fn resolve_parameters<'a>(
+    operation: &'a openapiv3::Operation,
+    openapi: &'a OpenAPI,
+) -> Result<Vec<&'a openapiv3::Parameter>, ResolveError> {
+    operation
+        .parameters
+        .iter()
+        .map(|parameter| parameter.resolve(openapi))
+        .collect()
+}
+
 /// The CLI never sends or reads cookies parameters
 /// Returns an OperationTryNewError::UnsupportedCookieParameter when we find cookie parameters
 fn reject_cookie_parameters(
-    parameters: &[Shared<ResolvedParameter>],
+    parameters: &[&openapiv3::Parameter],
 ) -> Result<(), OperationTryNewError> {
     for parameter in parameters {
-        if let ResolvedParameter::Cookie { parameter_data, .. } = &**parameter {
+        if let openapiv3::Parameter::Cookie { parameter_data, .. } = parameter {
             return Err(OperationTryNewError::UnsupportedCookieParameter(
                 parameter_data.name.clone(),
             ));

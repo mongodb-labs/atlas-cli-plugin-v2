@@ -1,10 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
-
 use atlas_cli_v2_models::non_empty_string::{NonEmptyString, NonEmptyStringError};
-use schemars::Schema;
-use serde_json::{Map, Value};
+use atlas_cli_v2_models::spec::{Composition, EnumError};
 
-use super::{BodyFlag, EnumValues, EnumValuesError, FlagKind, PropertyPath, ValueCount};
+use super::{BodyFlag, Parameter, PropertyPath, Schema};
 
 /// The request body of one API version.
 #[derive(Debug, Clone, PartialEq)]
@@ -50,7 +47,8 @@ pub enum BodyError {
     NoAllowedValue { property: PropertyPath },
 }
 
-/// The flags of a request body with this schema, sorted by path.
+/// The flags of a request body with this schema, depth first, with the
+/// properties of each object sorted by name.
 ///
 /// Scalars and arrays of scalars get a flag, objects get one for each such
 /// property, at any depth. A nullable value is treated like a non-null one.
@@ -58,11 +56,7 @@ pub enum BodyError {
 /// no flag, but a `oneOf` that is a member of an `allOf` keeps the properties
 /// next to it: they are the shared ones of a base schema.
 fn flags(schema: &Schema) -> Result<Vec<BodyFlag>, BodyError> {
-    let mut body = Composition::default();
-    if let Some(schema) = schema.as_object() {
-        body.add(schema);
-    }
-    property_flags(&body, &[], true)
+    property_flags(&Composition::new(schema), &[], true)
 }
 
 fn property_flags(
@@ -79,8 +73,8 @@ fn property_flags(
                 parent: parent.to_vec(),
                 source,
             })?;
-        let path = PropertyPath::child(parent, name);
-        let value = flag_value(&property).map_err(|error| match error {
+        let path = PropertyPath::new(parent.to_vec(), name.clone());
+        let value = property.value_type().map_err(|error| match error {
             EnumError::EmptyValue(source) => BodyError::EnumValue {
                 property: path.clone(),
                 source,
@@ -91,214 +85,33 @@ fn property_flags(
         })?;
         match value {
             Some((kind, value_count)) => flags.push(BodyFlag {
-                path,
-                description: property.description(),
-                required: is_required,
-                kind,
+                parent: parent.to_vec(),
+                parameter: Parameter {
+                    name,
+                    description: property.description(),
+                    required: is_required,
+                    kind,
+                },
                 value_count,
             }),
-            None => flags.extend(property_flags(&property, path.as_ref(), is_required)?),
+            None => flags.extend(property_flags(&property, path.names(), is_required)?),
         }
     }
     Ok(flags)
 }
 
-/// What a flag for this value takes, `None` if it cannot have one.
-fn flag_value(value: &Composition) -> Result<Option<(FlagKind, ValueCount)>, EnumError> {
-    let (kind, value_count) = if value.type_name() == Some("array") {
-        (scalar_kind(&value.items())?, ValueCount::Many)
-    } else {
-        (scalar_kind(value)?, ValueCount::One)
-    };
-    Ok(kind.map(|kind| (kind, value_count)))
-}
-
-fn scalar_kind(value: &Composition) -> Result<Option<FlagKind>, EnumError> {
-    Ok(match value.type_name() {
-        Some("string") => Some(string_kind(value)?),
-        Some("integer") => Some(FlagKind::Integer),
-        Some("number") => Some(FlagKind::Double),
-        Some("boolean") => Some(FlagKind::Boolean),
-        None if lists_only_strings(value) => Some(string_kind(value)?),
-        _ => None,
-    })
-}
-
-/// Whether the `enum` makes this a string, which a schema does not need a
-/// `type` for: <https://json-schema.org/understanding-json-schema/reference/enum>
-fn lists_only_strings(value: &Composition) -> bool {
-    let values = value.enum_values();
-    !values.is_empty() && values.iter().all(|value| value.is_string())
-}
-
-fn string_kind(value: &Composition) -> Result<FlagKind, EnumError> {
-    let values = value
-        .enum_values()
-        .into_iter()
-        .filter_map(Value::as_str)
-        .map(|value| NonEmptyString::try_new(value.to_owned()))
-        .collect::<Result<_, _>>()
-        .map_err(EnumError::EmptyValue)?;
-    match EnumValues::try_new(values) {
-        Ok(values) => Ok(FlagKind::Enum(values)),
-        Err(EnumValuesError::PredicateViolated) if value.has_enum() => {
-            Err(EnumError::NoAllowedValue)
-        }
-        Err(EnumValuesError::PredicateViolated) => Ok(FlagKind::String),
-    }
-}
-
-/// Why the `enum`s of a string cannot become the values of a flag.
-enum EnumError {
-    EmptyValue(NonEmptyStringError),
-    NoAllowedValue,
-}
-
-/// The schemas that a value has to match all of: a schema and the members of
-/// its `allOf`, outermost first.
-#[derive(Default)]
-struct Composition<'a>(Vec<&'a Map<String, Value>>);
-
-impl<'a> Composition<'a> {
-    /// Adds `schema` and what it is composed of. A union adds nothing, unless
-    /// it is one with `null`.
-    fn add(&mut self, schema: &'a Map<String, Value>) {
-        let one_of = schema.get("oneOf");
-        if one_of.is_none_or(|union| non_null_branch(union).is_some()) {
-            self.add_member(schema);
-        }
-    }
-
-    /// Like [`Composition::add`], for a member of an `allOf`: the branches of
-    /// a `oneOf` that is a real union are ignored, the rest of it counts. A reference, which is
-    /// only left in a recursive schema, adds nothing.
-    fn add_member(&mut self, schema: &'a Map<String, Value>) {
-        if schema.contains_key("$ref") {
-            return;
-        }
-        let branch = match schema.get("anyOf") {
-            Some(union) => match non_null_branch(union) {
-                Some(branch) => Some(branch),
-                None => return,
-            },
-            None => None,
-        };
-        self.0.push(schema);
-        let nullable = schema.get("oneOf").and_then(non_null_branch);
-        for branch in branch.into_iter().chain(nullable) {
-            self.add(branch);
-        }
-        let members = schema.get("allOf").and_then(Value::as_array);
-        for member in members.into_iter().flatten().filter_map(Value::as_object) {
-            self.add_member(member);
-        }
-    }
-
-    /// The values that every `enum` lists, without `null`. A value has to match
-    /// all members of an `allOf`, so this is the intersection of their lists:
-    /// <https://json-schema.org/understanding-json-schema/reference/combining#allOf>
-    fn enum_values(&self) -> Vec<&'a Value> {
-        let mut enums = self.keyword("enum").filter_map(Value::as_array);
-        let first = enums.next().into_iter().flatten();
-        let mut values: Vec<_> = first.filter(|value| !value.is_null()).collect();
-        for other in enums {
-            values.retain(|value| other.contains(value));
-        }
-        values
-    }
-
-    fn has_enum(&self) -> bool {
-        self.keyword("enum").next().is_some()
-    }
-
-    fn type_name(&self) -> Option<&'a str> {
-        self.keyword("type").find_map(single_type)
-    }
-
-    fn description(&self) -> Option<NonEmptyString> {
-        let description = self.keyword("description").find_map(Value::as_str)?;
-        // Only an empty one fails, which says as little as a missing one.
-        NonEmptyString::try_new(description.to_owned()).ok()
-    }
-
-    fn items(&self) -> Self {
-        let mut items = Self::default();
-        for schema in self.keyword("items").filter_map(Value::as_object) {
-            items.add(schema);
-        }
-        items
-    }
-
-    fn properties(&self) -> BTreeMap<&'a str, Self> {
-        let mut properties = BTreeMap::<_, Self>::new();
-        let declared = self.keyword("properties").filter_map(Value::as_object);
-        for (name, schema) in declared.flatten() {
-            if let Some(schema) = schema.as_object() {
-                properties.entry(name.as_str()).or_default().add(schema);
-            }
-        }
-        properties
-    }
-
-    fn required(&self) -> BTreeSet<&'a str> {
-        self.keyword("required")
-            .filter_map(Value::as_array)
-            .flatten()
-            .filter_map(Value::as_str)
-            .collect()
-    }
-
-    fn keyword(&self, keyword: &str) -> impl Iterator<Item = &'a Value> {
-        self.0.iter().filter_map(move |schema| schema.get(keyword))
-    }
-}
-
-/// The one type that a `type` keyword names besides `null`, which only makes a
-/// value nullable. Several types are a union.
-fn single_type(kind: &Value) -> Option<&str> {
-    let names = kind
-        .as_array()
-        .map_or(std::slice::from_ref(kind), Vec::as_slice);
-    let mut names = names
-        .iter()
-        .filter_map(Value::as_str)
-        .filter(|name| *name != "null");
-    match (names.next(), names.next()) {
-        (Some(name), None) => Some(name),
-        _ => None,
-    }
-}
-
-/// The other branch of a union with `null`, which is how a nullable schema
-/// without a `type` is written.
-fn non_null_branch(union: &Value) -> Option<&Map<String, Value>> {
-    let is_null = |branch: &Value| branch.get("type").and_then(Value::as_str) == Some("null");
-    match union.as_array()?.as_slice() {
-        [branch, null] | [null, branch] if is_null(null) => branch.as_object(),
-        _ => None,
-    }
-}
+#[cfg(test)]
+#[path = "../../tests/common/mod.rs"]
+mod common;
 
 #[cfg(test)]
 mod tests {
     use rstest::rstest;
 
+    use super::common::{enum_of, one, required};
     use super::*;
+    use crate::ir::{ValueCount, ValueKind};
     use crate::test_support::yaml;
-
-    fn flag(path: &[&str], kind: FlagKind, value_count: ValueCount) -> BodyFlag {
-        let path = path
-            .iter()
-            .map(|name| NonEmptyString::try_new(*name).unwrap())
-            .collect();
-        BodyFlag {
-            path: PropertyPath::try_new(path).unwrap(),
-            description: None,
-            required: false,
-            kind,
-            value_count,
-        }
-    }
 
     fn flags_of(schema: &str) -> Vec<BodyFlag> {
         flags(&yaml(schema)).unwrap()
@@ -310,26 +123,18 @@ mod tests {
         ))
     }
 
-    fn enum_of(values: &[&str]) -> FlagKind {
-        let values = values
-            .iter()
-            .map(|value| NonEmptyString::try_new(*value).unwrap())
-            .collect();
-        FlagKind::Enum(EnumValues::try_new(values).unwrap())
-    }
-
     #[rstest]
-    #[case::string("{ type: string }", FlagKind::String, ValueCount::One)]
-    #[case::integer("{ type: integer }", FlagKind::Integer, ValueCount::One)]
-    #[case::number("{ type: number }", FlagKind::Double, ValueCount::One)]
-    #[case::boolean("{ type: boolean }", FlagKind::Boolean, ValueCount::One)]
+    #[case::string("{ type: string }", ValueKind::String, ValueCount::One)]
+    #[case::integer("{ type: integer }", ValueKind::Integer, ValueCount::One)]
+    #[case::number("{ type: number }", ValueKind::Double, ValueCount::One)]
+    #[case::boolean("{ type: boolean }", ValueKind::Boolean, ValueCount::One)]
     #[case::enumeration("{ type: string, enum: [B, A] }", enum_of(&["B", "A"]), ValueCount::One)]
     #[case::array(
         "{ type: array, items: { type: integer } }",
-        FlagKind::Integer,
+        ValueKind::Integer,
         ValueCount::Many
     )]
-    #[case::nullable("{ type: [string, 'null'] }", FlagKind::String, ValueCount::One)]
+    #[case::nullable("{ type: [string, 'null'] }", ValueKind::String, ValueCount::One)]
     #[case::nullable_enum(
         "{ type: [string, 'null'], enum: [A, null] }",
         enum_of(&["A"]),
@@ -337,12 +142,12 @@ mod tests {
     )]
     #[case::nullable_reference(
         "{ anyOf: [{ type: boolean }, { type: 'null' }] }",
-        FlagKind::Boolean,
+        ValueKind::Boolean,
         ValueCount::One
     )]
     #[case::nullable_one_of(
         "{ oneOf: [{ type: boolean }, { type: 'null' }] }",
-        FlagKind::Boolean,
+        ValueKind::Boolean,
         ValueCount::One
     )]
     #[case::array_of_enums(
@@ -350,7 +155,7 @@ mod tests {
         enum_of(&["A"]),
         ValueCount::Many
     )]
-    #[case::non_string_enum("{ type: integer, enum: [1, 2] }", FlagKind::Integer, ValueCount::One)]
+    #[case::non_string_enum("{ type: integer, enum: [1, 2] }", ValueKind::Integer, ValueCount::One)]
     #[case::enum_without_type("{ enum: [A, B] }", enum_of(&["A", "B"]), ValueCount::One)]
     #[case::nullable_enum_without_type("{ enum: [A, null] }", enum_of(&["A"]), ValueCount::One)]
     #[case::enums_in_all_of(
@@ -358,15 +163,18 @@ mod tests {
         enum_of(&["B"]),
         ValueCount::One
     )]
-    #[case::wrapped_in_all_of("{ allOf: [{ type: string }] }", FlagKind::String, ValueCount::One)]
+    #[case::wrapped_in_all_of("{ allOf: [{ type: string }] }", ValueKind::String, ValueCount::One)]
     fn gives_a_simple_property_a_flag(
         #[case] property: &str,
-        #[case] kind: FlagKind,
+        #[case] kind: ValueKind,
         #[case] value_count: ValueCount,
     ) {
         assert_eq!(
             flags_of_property(property),
-            [flag(&["p"], kind, value_count)]
+            [BodyFlag {
+                value_count,
+                ..one("p", kind)
+            }]
         );
     }
 
@@ -393,10 +201,7 @@ mod tests {
                  c: { type: array, items: { type: object } } } }",
         );
 
-        assert_eq!(
-            flags,
-            [flag(&["p", "a", "b"], FlagKind::String, ValueCount::One)]
-        );
+        assert_eq!(flags, [one("p.a.b", ValueKind::String)]);
     }
 
     #[test]
@@ -411,27 +216,23 @@ mod tests {
         assert_eq!(
             flags,
             [
-                BodyFlag {
-                    required: true,
-                    ..flag(&["a"], FlagKind::String, ValueCount::One)
-                },
-                flag(&["b"], FlagKind::String, ValueCount::One),
+                required(one("a", ValueKind::String)),
+                one("b", ValueKind::String),
             ]
         );
     }
 
-    #[test]
-    fn keeps_the_shared_properties_of_a_union_in_all_of() {
-        let flags = flags_of(
-            "{ allOf: [
-                 { properties: { shared: { type: string } },
-                   oneOf: [{ properties: { other: { type: string } } }] } ] }",
-        );
+    #[rstest]
+    #[case::one_of("oneOf")]
+    #[case::any_of("anyOf")]
+    fn keeps_the_shared_properties_of_a_union_in_all_of(#[case] union: &str) {
+        let flags = flags_of(&format!(
+            "{{ allOf: [
+                 {{ properties: {{ shared: {{ type: string }} }},
+                    {union}: [{{ properties: {{ other: {{ type: string }} }} }}] }} ] }}"
+        ));
 
-        assert_eq!(
-            flags,
-            [flag(&["shared"], FlagKind::String, ValueCount::One)]
-        );
+        assert_eq!(flags, [one("shared", ValueKind::String)]);
     }
 
     #[rstest]
@@ -448,7 +249,10 @@ mod tests {
                  type: object, required: {leaf}, properties: {{ a: {{ type: string }} }} }} }} }}"
         ));
 
-        assert_eq!(flags.first().map(|flag| flag.required), Some(required));
+        assert_eq!(
+            flags.first().map(|flag| flag.parameter.required),
+            Some(required)
+        );
     }
 
     #[test]
@@ -466,7 +270,9 @@ mod tests {
         );
 
         assert_eq!(
-            flags.first().and_then(|flag| flag.description.clone()),
+            flags
+                .first()
+                .and_then(|flag| flag.parameter.description.clone()),
             NonEmptyString::try_new("Outer.").ok()
         );
     }
@@ -495,7 +301,12 @@ mod tests {
     fn rejects_enums_without_an_allowed_value(#[case] property: &str) {
         let result = flags(&yaml(&format!("{{ properties: {{ p: {property} }} }}")));
 
-        assert!(matches!(result, Err(BodyError::NoAllowedValue { .. })));
+        assert_eq!(
+            result,
+            Err(BodyError::NoAllowedValue {
+                property: one("p", ValueKind::String).path(),
+            })
+        );
     }
 
     #[rstest]
@@ -504,7 +315,13 @@ mod tests {
     fn rejects_an_empty_enum_value(#[case] property: &str) {
         let result = flags(&yaml(&format!("{{ properties: {{ p: {property} }} }}")));
 
-        assert!(matches!(result, Err(BodyError::EnumValue { .. })));
+        assert_eq!(
+            result,
+            Err(BodyError::EnumValue {
+                property: one("p", ValueKind::String).path(),
+                source: NonEmptyStringError::NotEmptyViolated,
+            })
+        );
     }
 
     #[test]
@@ -512,7 +329,7 @@ mod tests {
         let flags = flags_of_property("{ type: string, description: '' }");
 
         assert_eq!(
-            flags.first().map(|flag| flag.description.clone()),
+            flags.first().map(|flag| flag.parameter.description.clone()),
             Some(None)
         );
     }
@@ -522,7 +339,9 @@ mod tests {
         let flags = flags_of_property("{ type: string, description: The name. }");
 
         assert_eq!(
-            flags.first().and_then(|flag| flag.description.clone()),
+            flags
+                .first()
+                .and_then(|flag| flag.parameter.description.clone()),
             NonEmptyString::try_new("The name.").ok()
         );
     }

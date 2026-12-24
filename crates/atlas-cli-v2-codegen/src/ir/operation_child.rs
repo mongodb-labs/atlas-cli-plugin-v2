@@ -1,10 +1,8 @@
 use std::collections::BTreeMap;
 
 use atlas_cli_v2_models::spec::OperationVersion;
-use atlas_cli_v2_models::versioned_mediatype::MediaType;
-use schemars::Schema;
 
-use super::{Body, BodyError};
+use super::{Body, BodyError, MediaType, Schema};
 
 /// What one API version of an operation sends and receives.
 #[derive(Debug, Clone, PartialEq)]

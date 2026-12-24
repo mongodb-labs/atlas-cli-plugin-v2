@@ -1,9 +1,10 @@
 use heck::ToKebabCase;
 use nutype::nutype;
 
-/// The name a command is typed as, in kebab case: `sql-interface`.
+/// How a command is spelled, in kebab case: `sql-interface`.
 ///
-/// Only ASCII kebab case is accepted, so that every command is spelled the same\n/// way. `help` is rejected, because clap adds that subcommand itself.
+/// Only ASCII kebab case is accepted, so that every command is spelled the same
+/// way. `help` is rejected, because clap adds that subcommand itself.
 #[nutype(
     validate(predicate = is_command_name),
     derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Display, AsRef, FromStr)
@@ -11,8 +12,8 @@ use nutype::nutype;
 pub struct CommandName(String);
 
 impl CommandName {
-    /// Spells a hierarchy name the way it is typed: `Cloud Backups` becomes
-    /// `cloud-backups`.
+    /// Spells a hierarchy name the way the CLI spells commands: `Cloud Backups`
+    /// becomes `cloud-backups`.
     pub(crate) fn from_hierarchy_name(name: &str) -> Result<Self, CommandNameError> {
         Self::try_new(name.to_kebab_case())
     }

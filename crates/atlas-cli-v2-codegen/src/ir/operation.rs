@@ -1,13 +1,15 @@
 use atlas_cli_v2_models::hierarchy::OperationConfig;
-use atlas_cli_v2_models::http_verb::Verb;
 use atlas_cli_v2_models::non_empty_string::NonEmptyString;
 use atlas_cli_v2_models::operation_id::OperationId;
-use atlas_cli_v2_models::spec::{self, Headers, ParameterizedPath, Spec};
+use atlas_cli_v2_models::spec::{self, Spec};
 use atlas_cli_v2_models::versioned_mediatype::Version;
 
 use crate::from_hierarchy::TryFromHierarchy;
 
-use super::{BodyError, OperationChild, OperationVersions, OperationVersionsError};
+use super::{
+    BodyError, Headers, OperationChild, OperationVersions, OperationVersionsError,
+    ParameterizedPath, Verb,
+};
 
 /// One command that sends a request.
 #[derive(Debug, Clone, PartialEq)]

@@ -82,7 +82,7 @@ pub enum CrudVerb {
 }
 
 impl CrudVerb {
-    /// The command the verb is typed as.
+    /// How the verb is spelled as a command.
     fn as_str(self) -> &'static str {
         match self {
             Self::Create => "create",

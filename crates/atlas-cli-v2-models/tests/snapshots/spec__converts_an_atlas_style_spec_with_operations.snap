@@ -24,9 +24,10 @@ expression: "convert(\"three_operations\").unwrap()"
           },
           {
             "Parameter": {
-              "description": "Unique 24-hexadecimal digit string that identifies your project.",
               "name": "groupId",
-              "required": true
+              "description": "Unique 24-hexadecimal digit string that identifies your project.",
+              "required": true,
+              "kind": "String"
             }
           },
           {
@@ -34,26 +35,32 @@ expression: "convert(\"three_operations\").unwrap()"
           },
           {
             "Parameter": {
-              "description": "Human-readable label that identifies the cluster.",
               "name": "clusterName",
-              "required": true
+              "description": "Human-readable label that identifies the cluster.",
+              "required": true,
+              "kind": "String"
             }
           }
         ],
         "query_parameters": [
           {
-            "description": "Flag that indicates whether the response is wrapped in an `envelope` JSON object.",
-            "name": "envelope",
-            "required": false
+            "parameter": {
+              "name": "envelope",
+              "description": "Flag that indicates whether the response is wrapped in an `envelope` JSON object.",
+              "required": false,
+              "kind": "Boolean"
+            },
+            "value_count": "One"
           }
         ]
       },
       "headers": {
         "parameters": {
           "x-request-id": {
-            "description": "Unique request identifier.",
             "name": "X-Request-Id",
-            "required": true
+            "description": "Unique request identifier.",
+            "required": true,
+            "kind": "String"
           }
         }
       },
@@ -102,9 +109,10 @@ expression: "convert(\"three_operations\").unwrap()"
           },
           {
             "Parameter": {
-              "description": "Unique 24-hexadecimal digit string that identifies your project.",
               "name": "groupId",
-              "required": true
+              "description": "Unique 24-hexadecimal digit string that identifies your project.",
+              "required": true,
+              "kind": "String"
             }
           },
           {
@@ -113,9 +121,13 @@ expression: "convert(\"three_operations\").unwrap()"
         ],
         "query_parameters": [
           {
-            "description": "Number of items that the response returns per page.",
-            "name": "itemsPerPage",
-            "required": false
+            "parameter": {
+              "name": "itemsPerPage",
+              "description": "Number of items that the response returns per page.",
+              "required": false,
+              "kind": "Integer"
+            },
+            "value_count": "One"
           }
         ]
       },
@@ -156,9 +168,10 @@ expression: "convert(\"three_operations\").unwrap()"
           },
           {
             "Parameter": {
-              "description": "Unique 24-hexadecimal digit string that identifies your project.",
               "name": "groupId",
-              "required": true
+              "description": "Unique 24-hexadecimal digit string that identifies your project.",
+              "required": true,
+              "kind": "String"
             }
           },
           {
@@ -166,9 +179,10 @@ expression: "convert(\"three_operations\").unwrap()"
           },
           {
             "Parameter": {
-              "description": "Human-readable label that identifies the cluster.",
               "name": "clusterName",
-              "required": true
+              "description": "Human-readable label that identifies the cluster.",
+              "required": true,
+              "kind": "String"
             }
           }
         ],

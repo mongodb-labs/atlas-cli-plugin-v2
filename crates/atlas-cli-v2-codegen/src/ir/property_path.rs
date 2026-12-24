@@ -1,29 +1,20 @@
 use atlas_cli_v2_models::non_empty_string::NonEmptyString;
-use nutype::nutype;
 
 /// Where a property sits in a request body: `person`, then `firstName`.
-#[nutype(
-    validate(predicate = |names| !names.is_empty()),
-    derive(Debug, Clone, PartialEq, Eq, AsRef)
-)]
+/// Never empty.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyPath(Vec<NonEmptyString>);
 
 impl PropertyPath {
-    /// The path of the property `name` of the object at `parent`.
-    #[expect(clippy::expect_used, reason = "the path ends with `name`")]
-    pub(super) fn child(parent: &[NonEmptyString], name: NonEmptyString) -> Self {
-        let mut names = parent.to_vec();
-        names.push(name);
-        Self::try_new(names).expect("a path with a name is not empty")
+    /// The path of the property `name` of the object at `parent`, which is
+    /// empty for a property of the body itself.
+    pub fn new(mut parent: Vec<NonEmptyString>, name: NonEmptyString) -> Self {
+        parent.push(name);
+        Self(parent)
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rejects_an_empty_path() {
-        assert!(PropertyPath::try_new(Vec::new()).is_err());
+    /// The names of the path, outermost first.
+    pub fn names(&self) -> &[NonEmptyString] {
+        &self.0
     }
 }

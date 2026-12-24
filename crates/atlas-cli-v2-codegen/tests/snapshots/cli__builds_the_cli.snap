@@ -69,13 +69,16 @@ Cli {
                                         ),
                                         Parameter(
                                             Parameter {
-                                                description: NonEmptyString(
-                                                    "The groupId.",
-                                                ),
                                                 name: NonEmptyString(
                                                     "groupId",
                                                 ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The groupId.",
+                                                    ),
+                                                ),
                                                 required: true,
+                                                kind: String,
                                             },
                                         ),
                                         Const(
@@ -158,73 +161,70 @@ Cli {
                                                     ),
                                                     flags: [
                                                         BodyFlag {
-                                                            path: PropertyPath(
-                                                                [
-                                                                    NonEmptyString(
-                                                                        "backup",
-                                                                    ),
-                                                                    NonEmptyString(
-                                                                        "enabled",
-                                                                    ),
-                                                                ],
-                                                            ),
-                                                            description: None,
-                                                            required: false,
-                                                            kind: Boolean,
-                                                            value_count: One,
-                                                        },
-                                                        BodyFlag {
-                                                            path: PropertyPath(
-                                                                [
-                                                                    NonEmptyString(
-                                                                        "clusterType",
-                                                                    ),
-                                                                ],
-                                                            ),
-                                                            description: None,
-                                                            required: false,
-                                                            kind: Enum(
-                                                                EnumValues(
-                                                                    [
-                                                                        NonEmptyString(
-                                                                            "REPLICASET",
-                                                                        ),
-                                                                        NonEmptyString(
-                                                                            "SHARDED",
-                                                                        ),
-                                                                    ],
-                                                                ),
-                                                            ),
-                                                            value_count: One,
-                                                        },
-                                                        BodyFlag {
-                                                            path: PropertyPath(
-                                                                [
-                                                                    NonEmptyString(
-                                                                        "name",
-                                                                    ),
-                                                                ],
-                                                            ),
-                                                            description: Some(
+                                                            parent: [
                                                                 NonEmptyString(
-                                                                    "The name of the cluster.",
+                                                                    "backup",
                                                                 ),
-                                                            ),
-                                                            required: true,
-                                                            kind: String,
+                                                            ],
+                                                            parameter: Parameter {
+                                                                name: NonEmptyString(
+                                                                    "enabled",
+                                                                ),
+                                                                description: None,
+                                                                required: false,
+                                                                kind: Boolean,
+                                                            },
                                                             value_count: One,
                                                         },
                                                         BodyFlag {
-                                                            path: PropertyPath(
-                                                                [
-                                                                    NonEmptyString(
-                                                                        "tags",
+                                                            parent: [],
+                                                            parameter: Parameter {
+                                                                name: NonEmptyString(
+                                                                    "clusterType",
+                                                                ),
+                                                                description: None,
+                                                                required: false,
+                                                                kind: Enum(
+                                                                    EnumValues(
+                                                                        [
+                                                                            NonEmptyString(
+                                                                                "REPLICASET",
+                                                                            ),
+                                                                            NonEmptyString(
+                                                                                "SHARDED",
+                                                                            ),
+                                                                        ],
                                                                     ),
-                                                                ],
-                                                            ),
-                                                            description: None,
-                                                            required: false,
-                                                            kind: String,
+                                                                ),
+                                                            },
+                                                            value_count: One,
+                                                        },
+                                                        BodyFlag {
+                                                            parent: [],
+                                                            parameter: Parameter {
+                                                                name: NonEmptyString(
+                                                                    "name",
+                                                                ),
+                                                                description: Some(
+                                                                    NonEmptyString(
+                                                                        "The name of the cluster.",
+                                                                    ),
+                                                                ),
+                                                                required: true,
+                                                                kind: String,
+                                                            },
+                                                            value_count: One,
+                                                        },
+                                                        BodyFlag {
+                                                            parent: [],
+                                                            parameter: Parameter {
+                                                                name: NonEmptyString(
+                                                                    "tags",
+                                                                ),
+                                                                description: None,
+                                                                required: false,
+                                                                kind: String,
+                                                            },
                                                             value_count: Many,
                                                         },
                                                     ],
@@ -334,13 +334,16 @@ Cli {
                                         ),
                                         Parameter(
                                             Parameter {
-                                                description: NonEmptyString(
-                                                    "The groupId.",
-                                                ),
                                                 name: NonEmptyString(
                                                     "groupId",
                                                 ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The groupId.",
+                                                    ),
+                                                ),
                                                 required: true,
+                                                kind: String,
                                             },
                                         ),
                                         Const(
@@ -350,13 +353,16 @@ Cli {
                                         ),
                                         Parameter(
                                             Parameter {
-                                                description: NonEmptyString(
-                                                    "The clusterName.",
-                                                ),
                                                 name: NonEmptyString(
                                                     "clusterName",
                                                 ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The clusterName.",
+                                                    ),
+                                                ),
                                                 required: true,
+                                                kind: String,
                                             },
                                         ),
                                     ],
@@ -434,13 +440,16 @@ Cli {
                                         ),
                                         Parameter(
                                             Parameter {
-                                                description: NonEmptyString(
-                                                    "The groupId.",
-                                                ),
                                                 name: NonEmptyString(
                                                     "groupId",
                                                 ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The groupId.",
+                                                    ),
+                                                ),
                                                 required: true,
+                                                kind: String,
                                             },
                                         ),
                                         Const(
@@ -450,13 +459,16 @@ Cli {
                                         ),
                                         Parameter(
                                             Parameter {
-                                                description: NonEmptyString(
-                                                    "The clusterName.",
-                                                ),
                                                 name: NonEmptyString(
                                                     "clusterName",
                                                 ),
+                                                description: Some(
+                                                    NonEmptyString(
+                                                        "The clusterName.",
+                                                    ),
+                                                ),
                                                 required: true,
+                                                kind: String,
                                             },
                                         ),
                                     ],
@@ -593,13 +605,16 @@ Cli {
                                     ),
                                     Parameter(
                                         Parameter {
-                                            description: NonEmptyString(
-                                                "The groupId.",
-                                            ),
                                             name: NonEmptyString(
                                                 "groupId",
                                             ),
+                                            description: Some(
+                                                NonEmptyString(
+                                                    "The groupId.",
+                                                ),
+                                            ),
                                             required: true,
+                                            kind: String,
                                         },
                                     ),
                                     Const(
@@ -609,13 +624,16 @@ Cli {
                                     ),
                                     Parameter(
                                         Parameter {
-                                            description: NonEmptyString(
-                                                "The clusterName.",
-                                            ),
                                             name: NonEmptyString(
                                                 "clusterName",
                                             ),
+                                            description: Some(
+                                                NonEmptyString(
+                                                    "The clusterName.",
+                                                ),
+                                            ),
                                             required: true,
+                                            kind: String,
                                         },
                                     ),
                                     Const(
@@ -765,13 +783,16 @@ Cli {
                                             ),
                                             Parameter(
                                                 Parameter {
-                                                    description: NonEmptyString(
-                                                        "The groupId.",
-                                                    ),
                                                     name: NonEmptyString(
                                                         "groupId",
                                                     ),
+                                                    description: Some(
+                                                        NonEmptyString(
+                                                            "The groupId.",
+                                                        ),
+                                                    ),
                                                     required: true,
+                                                    kind: String,
                                                 },
                                             ),
                                             Const(
@@ -781,13 +802,16 @@ Cli {
                                             ),
                                             Parameter(
                                                 Parameter {
-                                                    description: NonEmptyString(
-                                                        "The clusterName.",
-                                                    ),
                                                     name: NonEmptyString(
                                                         "clusterName",
                                                     ),
+                                                    description: Some(
+                                                        NonEmptyString(
+                                                            "The clusterName.",
+                                                        ),
+                                                    ),
                                                     required: true,
+                                                    kind: String,
                                                 },
                                             ),
                                             Const(

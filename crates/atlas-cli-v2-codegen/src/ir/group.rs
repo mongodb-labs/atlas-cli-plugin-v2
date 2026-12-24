@@ -88,7 +88,6 @@ impl TryFromHierarchy for Group {
 /// Why a [`Group`] could not be built.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum GroupError {
-    /// There are no commands to make available on the group.
     #[error("main entity `{0}` is not one of the group's entities")]
     UnknownMainEntity(CommandName),
     /// The entities and the main entity's commands are all subcommands of the
@@ -122,7 +121,9 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
-    use crate::ir::test_support::{description, entity_with_action, name};
+    use crate::ir::test_support::{
+        description, entity_with_action, entity_with_component, entity_with_read, name,
+    };
     use crate::test_support::{spec, yaml};
 
     fn group(main_entity: &str, action: &str) -> Result<Group, GroupError> {
@@ -153,6 +154,21 @@ mod tests {
         assert_eq!(
             group("cluster", action),
             Err(GroupError::NameClash(name(action)))
+        );
+    }
+
+    #[rstest]
+    #[case::crud(entity_with_read())]
+    #[case::component(entity_with_component("read"))]
+    fn rejects_every_kind_of_main_entity_command_named_like_an_entity(#[case] main: Entity) {
+        let entities = BTreeMap::from([
+            (name("cluster"), main),
+            (name("read"), entity_with_action("restore")),
+        ]);
+
+        assert_eq!(
+            Group::try_new(description(), Some(name("cluster")), entities),
+            Err(GroupError::NameClash(name("read")))
         );
     }
 

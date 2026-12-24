@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use atlas_cli_v2_models::hierarchy;
 use atlas_cli_v2_models::non_empty_string::NonEmptyString;
@@ -33,13 +33,11 @@ impl Entity {
             actions,
             components,
         };
-        let names = entity.command_names();
-        if names.is_empty() {
+        if entity.command_names().is_empty() {
             return Err(EntityError::NoCommands);
         }
-        let mut seen = BTreeSet::new();
-        match names.into_iter().find(|name| !seen.insert(*name)) {
-            Some(clash) => Err(EntityError::NameClash(clash.to_owned())),
+        match entity.clashing_name() {
+            Some(name) => Err(EntityError::NameClash(name.clone())),
             None => Ok(entity),
         }
     }
@@ -67,6 +65,19 @@ impl Entity {
         names.extend(self.components.keys().map(AsRef::as_ref));
         names
     }
+
+    /// An action or component name that another command already has. Every
+    /// clash involves one, because the CRUD verbs differ from each other.
+    fn clashing_name(&self) -> Option<&CommandName> {
+        let verbs = self.crud.command_names();
+        let is_verb = |name: &CommandName| verbs.iter().any(|verb| *verb == name.as_ref());
+        let action = self.actions.keys().find(|name| is_verb(name));
+        action.or_else(|| {
+            self.components
+                .keys()
+                .find(|name| is_verb(name) || self.actions.contains_key(*name))
+        })
+    }
 }
 
 impl TryFromHierarchy for Entity {
@@ -89,7 +100,7 @@ pub enum EntityError {
     /// CRUD operations, actions and components are all subcommands of the
     /// entity, so their names have to differ.
     #[error("more than one command is named `{0}`")]
-    NameClash(String),
+    NameClash(CommandName),
     /// The entity would be a command that cannot do anything.
     #[error("the entity has no commands")]
     NoCommands,
@@ -149,7 +160,7 @@ mod tests {
     ) {
         assert_eq!(
             entity(action, component),
-            Err(EntityError::NameClash(clash.to_owned()))
+            Err(EntityError::NameClash(name(clash)))
         );
     }
 

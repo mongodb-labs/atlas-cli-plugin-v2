@@ -18,9 +18,10 @@ expression: "parameterized_path(\"path_groups_clusters\").unwrap()"
     },
     {
       "Parameter": {
-        "description": "Unique 24-hexadecimal digit string that identifies your project.",
         "name": "groupId",
-        "required": true
+        "description": "Unique 24-hexadecimal digit string that identifies your project.",
+        "required": true,
+        "kind": "String"
       }
     },
     {
@@ -28,22 +29,31 @@ expression: "parameterized_path(\"path_groups_clusters\").unwrap()"
     },
     {
       "Parameter": {
-        "description": "Human-readable label that identifies the cluster.",
         "name": "clusterName",
-        "required": true
+        "description": "Human-readable label that identifies the cluster.",
+        "required": true,
+        "kind": "String"
       }
     }
   ],
   "query_parameters": [
     {
-      "description": "Flag that indicates whether Application wraps the response in an `envelope` JSON object.",
-      "name": "envelope",
-      "required": false
+      "parameter": {
+        "name": "envelope",
+        "description": "Flag that indicates whether Application wraps the response in an `envelope` JSON object.",
+        "required": false,
+        "kind": "Boolean"
+      },
+      "value_count": "One"
     },
     {
-      "description": "One of \"aws\", \"azure\" or \"gcp\".",
-      "name": "cloudProvider",
-      "required": true
+      "parameter": {
+        "name": "cloudProvider",
+        "description": "One of \"aws\", \"azure\" or \"gcp\".",
+        "required": true,
+        "kind": "String"
+      },
+      "value_count": "One"
     }
   ]
 }

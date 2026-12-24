@@ -72,7 +72,7 @@ pub enum CommandsError<E: std::error::Error + 'static> {
     /// `get it` for example. One would silently replace the other.
     #[error("more than one name becomes the command `{0}`")]
     Duplicate(CommandName),
-    #[error("`{name}`")]
+    #[error("`{name}` is invalid")]
     InvalidNode {
         name: String,
         /// Boxed, because the errors of nested nodes add up to a large type.

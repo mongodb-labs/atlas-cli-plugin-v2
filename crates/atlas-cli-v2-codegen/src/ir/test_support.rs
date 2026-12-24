@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
-use atlas_cli_v2_models::http_verb::Verb;
 use atlas_cli_v2_models::non_empty_string::NonEmptyString;
-use atlas_cli_v2_models::spec::{Headers, ParameterizedPath};
 
-use super::{CommandName, Crud, Entity, Operation, OperationChild, OperationVersions};
+use super::{
+    CommandName, Component, Crud, Entity, Headers, Operation, OperationChild, OperationVersions,
+    ParameterizedPath, Verb,
+};
 
 pub(super) fn name(name: &str) -> CommandName {
     name.parse().unwrap()
@@ -44,6 +45,28 @@ pub(super) fn entity_with_action(action: &str) -> Entity {
         Crud::default(),
         BTreeMap::from([(name(action), operation())]),
         BTreeMap::new(),
+    )
+    .unwrap()
+}
+
+pub(super) fn entity_with_read() -> Entity {
+    let crud = Crud {
+        read: Some(operation()),
+        ..Crud::default()
+    };
+    Entity::try_new(description(), crud, BTreeMap::new(), BTreeMap::new()).unwrap()
+}
+
+pub(super) fn entity_with_component(component: &str) -> Entity {
+    let actions = BTreeMap::from([(name("get"), operation())]);
+    Entity::try_new(
+        description(),
+        Crud::default(),
+        BTreeMap::new(),
+        BTreeMap::from([(
+            name(component),
+            Component::try_new(description(), actions).unwrap(),
+        )]),
     )
     .unwrap()
 }

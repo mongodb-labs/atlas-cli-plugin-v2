@@ -1,6 +1,7 @@
 use atlas_cli_v2_models::spec::{Spec, SpecTryFromError};
 use atlas_cli_v2_models::versioned_mediatype::MediaType;
 use openapiv3_resolve::openapiv3::OpenAPI;
+use rstest::rstest;
 
 fn convert(fixture: &str) -> Result<Spec, SpecTryFromError> {
     let path = format!(
@@ -23,9 +24,13 @@ fn converts_an_atlas_style_spec_with_operations() {
     insta::assert_json_snapshot!(convert("three_operations").unwrap());
 }
 
-#[test]
-fn keeps_the_schema_of_a_2xx_response_that_a_schemaless_one_shares_the_media_type_of() {
-    let spec = convert("two_2xx_responses").unwrap();
+#[rstest]
+#[case::schema_first("two_2xx_responses")]
+#[case::schemaless_first("two_2xx_responses_schemaless_first")]
+fn keeps_the_schema_of_a_2xx_response_that_a_schemaless_one_shares_the_media_type_of(
+    #[case] fixture: &str,
+) {
+    let spec = convert(fixture).unwrap();
     let operation = spec.operations.values().next().unwrap();
     let version = operation.versions.values().next().unwrap();
 
