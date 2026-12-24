@@ -6109,8 +6109,8 @@ SOFTWARE.
         - jsonschema-value 0.67.0 (https://github.com/Stranger6667/jsonschema)
         - kinded 0.5.1 (https://github.com/greyblake/kinded)
         - kinded_macros 0.5.1 (https://github.com/greyblake/kinded)
-        - nutype 0.8.0 (https://github.com/greyblake/nutype)
-        - nutype_macros 0.8.0 (https://github.com/greyblake/nutype)
+        - nutype 0.8.1 (https://github.com/greyblake/nutype)
+        - nutype_macros 0.8.1 (https://github.com/greyblake/nutype)
         - uuid-simd 0.8.0 (https://github.com/Nugine/simd)
         - vsimd 0.8.0 (https://github.com/Nugine/simd)
 -----------------------------------------------------------------------------
