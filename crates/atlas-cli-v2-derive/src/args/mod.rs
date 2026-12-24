@@ -1,11 +1,5 @@
 //! The arguments of `#[atlas_cli(...)]`.
 
-// darling's `FromMeta` derive expands to `unreachable!`, which the crate denies.
-#![cfg_attr(
-    not(test),
-    expect(clippy::unreachable, reason = "emitted by darling's derive")
-)]
-
 use std::collections::BTreeSet;
 
 use darling::FromMeta;
