@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use atlas_cli_v2_models::hierarchy::OperationConfig;
 use atlas_cli_v2_models::non_empty_string::NonEmptyString;
 use atlas_cli_v2_models::operation_id::OperationId;
@@ -7,8 +9,8 @@ use atlas_cli_v2_models::versioned_mediatype::Version;
 use crate::from_hierarchy::TryFromHierarchy;
 
 use super::{
-    BodyError, Headers, OperationChild, OperationVersions, OperationVersionsError,
-    ParameterizedPath, Verb,
+    Body, BodyError, Headers, OperationChild, OperationVersions, OperationVersionsError,
+    ParameterizedPath, Part, Verb,
 };
 
 /// One command that sends a request.
@@ -32,7 +34,13 @@ impl TryFrom<&spec::Operation> for Operation {
             .iter()
             .map(
                 |(version, content)| match OperationChild::try_from(content) {
-                    Ok(child) => Ok((*version, child)),
+                    Ok(child) => match duplicate_flag(operation, child.request.as_ref()) {
+                        None => Ok((*version, child)),
+                        Some(name) => Err(OperationFromSpecError::DuplicateFlag {
+                            version: *version,
+                            name,
+                        }),
+                    },
                     Err(source) => Err(OperationFromSpecError::RequestBody {
                         version: *version,
                         source,
@@ -70,12 +78,42 @@ impl TryFromHierarchy for Operation {
                     source,
                 }
             }
+            OperationFromSpecError::DuplicateFlag { version, name } => {
+                OperationError::DuplicateFlag {
+                    id: id.clone(),
+                    version,
+                    name,
+                }
+            }
             OperationFromSpecError::NoVersions(source) => OperationError::NoVersions {
                 id: id.clone(),
                 source,
             },
         })
     }
+}
+
+/// The first name that two flags of the command would share. Parameters and body
+/// properties are all flags of the same command.
+fn duplicate_flag(operation: &spec::Operation, body: Option<&Body>) -> Option<String> {
+    let path = operation.path.parts.iter().filter_map(|part| match part {
+        Part::Parameter(parameter) => Some(parameter),
+        Part::Const(_) => None,
+    });
+    let query = operation.path.query_parameters.iter();
+    let parameters = path
+        .chain(query.map(|query| &query.parameter))
+        .chain(operation.headers.parameters.values())
+        .map(|parameter| parameter.name.as_ref().to_owned());
+    let properties = body
+        .into_iter()
+        .flat_map(|body| &body.flags)
+        .map(|flag| flag.path().to_string());
+
+    let mut names = BTreeSet::new();
+    parameters
+        .chain(properties)
+        .find(|name| !names.insert(name.clone()))
 }
 
 /// Why a spec operation could not become an [`Operation`].
@@ -88,6 +126,9 @@ pub enum OperationFromSpecError {
         #[source]
         source: BodyError,
     },
+    /// The command line could not tell the two flags apart.
+    #[error("API version {version:?} has two flags called `{name}`")]
+    DuplicateFlag { version: Version, name: String },
     /// A request has to name an API version, so the command could not send one.
     #[error(transparent)]
     NoVersions(#[from] OperationVersionsError),
@@ -106,6 +147,13 @@ pub enum OperationError {
         #[source]
         source: OperationVersionsError,
     },
+    /// The command line could not tell the two flags apart.
+    #[error("operation `{id}`, API version {version:?}, has two flags called `{name}`")]
+    DuplicateFlag {
+        id: OperationId,
+        version: Version,
+        name: String,
+    },
     /// The flags of a request body cannot be derived from its schema.
     #[error("invalid request body of operation `{id}`, API version {version:?}")]
     RequestBody {
@@ -118,6 +166,8 @@ pub enum OperationError {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
     use crate::test_support::{slot, spec, yaml};
 
@@ -142,6 +192,27 @@ mod tests {
         assert!(matches!(
             Operation::try_from_hierarchy(&spec, &slot("createGroupCluster")),
             Err(OperationError::RequestBody { .. })
+        ));
+    }
+
+    #[rstest]
+    #[case::path_and_body("{ properties: { groupId: { type: string } } }", "groupId")]
+    #[case::two_body_flags(
+        "{ properties: { a.b: { type: string }, a: { properties: { b: { type: string } } } } }",
+        "a.b"
+    )]
+    fn rejects_two_flags_with_the_same_name(#[case] body: &str, #[case] flag: &str) {
+        let mut spec = spec();
+        let id: OperationId = "createGroupCluster".parse().unwrap();
+        for version in spec.operations.get_mut(&id).unwrap().versions.values_mut() {
+            version.request_body = Some(yaml(body));
+        }
+
+        let result = Operation::try_from_hierarchy(&spec, &slot("createGroupCluster"));
+
+        assert!(matches!(
+            result,
+            Err(OperationError::DuplicateFlag { name, .. }) if name == flag
         ));
     }
 
