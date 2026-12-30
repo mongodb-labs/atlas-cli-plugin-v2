@@ -65,15 +65,23 @@ pub enum BodyError {
 /// no flag, but a `oneOf` that is a member of an `allOf` keeps the properties
 /// next to it: they are the shared ones of a base schema. Secrets get no flag
 /// either.
+///
+/// A body that requires a complex property, one that is none of the above, gets
+/// no flags at all: the command cannot run without `--file`. Optional complex
+/// properties are only skipped, so that adding one to the API does not take the
+/// flags of a command away.
 fn flags(schema: &Schema) -> Result<Vec<BodyFlag>, BodyError> {
-    property_flags(&Composition::new(schema), &[], true)
+    let flags = property_flags(&Composition::new(schema), &[], true)?;
+    Ok(flags.unwrap_or_default())
 }
 
+/// The flags of the properties of `object`, `None` if the body requires one that
+/// is complex.
 fn property_flags(
     object: &Composition,
     parent: &[NonEmptyString],
     parent_required: bool,
-) -> Result<Vec<BodyFlag>, BodyError> {
+) -> Result<Option<Vec<BodyFlag>>, BodyError> {
     let required = object.required();
     let mut flags = Vec::new();
     for (name, property) in object.properties() {
@@ -113,10 +121,15 @@ fn property_flags(
                 },
                 value_count,
             }),
-            None => flags.extend(property_flags(&property, path.names(), is_required)?),
+            // Without properties of its own it is not an object to look into.
+            None if is_required && property.properties().is_empty() => return Ok(None),
+            None => match property_flags(&property, path.names(), is_required)? {
+                Some(nested) => flags.extend(nested),
+                None => return Ok(None),
+            },
         }
     }
-    Ok(flags)
+    Ok(Some(flags))
 }
 
 #[cfg(test)]
@@ -276,6 +289,40 @@ mod tests {
             flags.first().map(|flag| flag.parameter.required),
             Some(required)
         );
+    }
+
+    #[rstest]
+    #[case::array_of_objects("{ type: array, items: { type: object } }")]
+    #[case::union("{ oneOf: [{ type: string }, { type: integer }] }")]
+    #[case::free_form_object("{ type: object, additionalProperties: { type: string } }")]
+    #[case::recursive_reference("{ $ref: '#/$defs/Node' }")]
+    #[case::inside_a_required_object(
+        "{ type: object, required: [b], properties: { b: { type: array, items: { type: object } } } }"
+    )]
+    fn gives_no_flags_to_a_body_that_requires_a_complex_property(#[case] property: &str) {
+        let flags = flags_of(&format!(
+            "{{ required: [p], properties: {{ a: {{ type: string }}, p: {property} }} }}"
+        ));
+
+        assert_eq!(flags, []);
+    }
+
+    #[rstest]
+    #[case::optional("[]", "{ type: array, items: { type: object } }")]
+    #[case::inside_an_optional_object(
+        "[]",
+        "{ type: object, required: [b], properties: { b: { type: array, items: { type: object } } } }"
+    )]
+    #[case::required_secret("[p]", "{ type: string, format: password }")]
+    fn keeps_the_other_flags_of_a_body_that_can_do_without_the_property(
+        #[case] required: &str,
+        #[case] property: &str,
+    ) {
+        let flags = flags_of(&format!(
+            "{{ required: {required}, properties: {{ a: {{ type: string }}, p: {property} }} }}"
+        ));
+
+        assert_eq!(flags, [one("a", ValueKind::STRING)]);
     }
 
     #[test]
