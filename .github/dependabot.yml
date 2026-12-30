@@ -8,6 +8,10 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    groups:
+      apix-action:
+        patterns:
+          - "mongodb/apix-action*"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
