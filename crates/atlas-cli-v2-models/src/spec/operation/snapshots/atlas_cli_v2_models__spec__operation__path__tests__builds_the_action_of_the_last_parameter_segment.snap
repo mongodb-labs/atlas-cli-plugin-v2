@@ -21,7 +21,11 @@ expression: "parameterized_path(\"path_action_parameter\").unwrap()"
         "name": "groupId",
         "description": "Unique 24-hexadecimal digit string that identifies your project.",
         "required": true,
-        "kind": "String"
+        "kind": {
+          "String": {
+            "default": null
+          }
+        }
       }
     },
     {
@@ -32,7 +36,11 @@ expression: "parameterized_path(\"path_action_parameter\").unwrap()"
         "name": "dashboardId",
         "description": "Unique 24-hexadecimal digit string that identifies the dashboard.",
         "required": true,
-        "kind": "String"
+        "kind": {
+          "String": {
+            "default": null
+          }
+        }
       }
     }
   ],

@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::non_empty_string::{NonEmptyString, NonEmptyStringError};
 use crate::spec::schema::{self, BundleError};
-use crate::spec::{Composition, EnumError, ValueCount, ValueKind};
+use crate::spec::{Composition, ValueCount, ValueKind, ValueTypeError};
 
 /// One named value of a request: a path or header parameter of an operation, a
 /// query parameter, or a body property. Whether it can be repeated is up to the
@@ -63,7 +63,7 @@ impl QueryParameter {
         let schema = schema::convert_request(source, openapi)?;
         let (kind, value_count) = Composition::new(&schema)
             .value_type()
-            .map_err(|source| ParameterTryNewError::InvalidEnum {
+            .map_err(|source| ParameterTryNewError::InvalidValue {
                 name: name.clone(),
                 source,
             })?
@@ -94,11 +94,11 @@ pub enum ParameterTryNewError {
     MissingSchema(NonEmptyString),
     #[error("failed to convert the schema of a parameter")]
     InvalidSchema(#[from] BundleError),
-    #[error("parameter `{}` has an invalid enum", name.as_ref())]
-    InvalidEnum {
+    #[error("parameter `{}` has an invalid enum, default or bound", name.as_ref())]
+    InvalidValue {
         name: NonEmptyString,
         #[source]
-        source: EnumError,
+        source: ValueTypeError,
     },
     #[error("parameter `{}` is neither a scalar nor a list of scalars", .0.as_ref())]
     UnsupportedType(NonEmptyString),
@@ -162,9 +162,10 @@ mod tests {
                     name: non_empty("providers"),
                     description: Some(non_empty("Cloud providers.")),
                     required: true,
-                    kind: ValueKind::Enum(
-                        crate::spec::EnumValues::try_new(vec![non_empty("AWS")]).unwrap()
-                    ),
+                    kind: ValueKind::Enum {
+                        values: crate::spec::EnumValues::try_new(vec![non_empty("AWS")]).unwrap(),
+                        default: None,
+                    },
                 },
                 value_count: ValueCount::Many,
             }
@@ -187,7 +188,7 @@ mod tests {
     #[case::empty_name("", json!({"description": "D.", "schema": {"type": "string"}}), "name is empty")]
     #[case::content("p", json!({"description": "D.", "content": {}}), "parameter `p` has no schema")]
     #[case::object("p", json!({"description": "D.", "schema": {"type": "object"}}), "parameter `p` is neither a scalar nor a list of scalars")]
-    #[case::empty_enum_value("p", json!({"description": "D.", "schema": {"type": "string", "enum": [""]}}), "parameter `p` has an invalid enum")]
+    #[case::empty_enum_value("p", json!({"description": "D.", "schema": {"type": "string", "enum": [""]}}), "parameter `p` has an invalid enum, default or bound")]
     fn rejects(#[case] name: &str, #[case] extra: Value, #[case] message: &str) {
         assert_eq!(convert(name, extra).unwrap_err().to_string(), message);
     }

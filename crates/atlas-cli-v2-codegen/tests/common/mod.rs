@@ -27,7 +27,10 @@ pub fn required(mut flag: BodyFlag) -> BodyFlag {
 
 pub fn enum_of(values: &[&str]) -> ValueKind {
     let values = values.iter().copied().map(non_empty).collect();
-    ValueKind::Enum(EnumValues::try_new(values).unwrap())
+    ValueKind::Enum {
+        values: EnumValues::try_new(values).unwrap(),
+        default: None,
+    }
 }
 
 pub fn non_empty(text: &str) -> NonEmptyString {

@@ -78,7 +78,9 @@ Cli {
                                                     ),
                                                 ),
                                                 required: true,
-                                                kind: String,
+                                                kind: String {
+                                                    default: None,
+                                                },
                                             },
                                         ),
                                         Const(
@@ -172,7 +174,9 @@ Cli {
                                                                 ),
                                                                 description: None,
                                                                 required: false,
-                                                                kind: Boolean,
+                                                                kind: Boolean {
+                                                                    default: None,
+                                                                },
                                                             },
                                                             value_count: One,
                                                         },
@@ -184,8 +188,8 @@ Cli {
                                                                 ),
                                                                 description: None,
                                                                 required: false,
-                                                                kind: Enum(
-                                                                    EnumValues(
+                                                                kind: Enum {
+                                                                    values: EnumValues(
                                                                         [
                                                                             NonEmptyString(
                                                                                 "REPLICASET",
@@ -195,7 +199,8 @@ Cli {
                                                                             ),
                                                                         ],
                                                                     ),
-                                                                ),
+                                                                    default: None,
+                                                                },
                                                             },
                                                             value_count: One,
                                                         },
@@ -211,7 +216,9 @@ Cli {
                                                                     ),
                                                                 ),
                                                                 required: true,
-                                                                kind: String,
+                                                                kind: String {
+                                                                    default: None,
+                                                                },
                                                             },
                                                             value_count: One,
                                                         },
@@ -223,7 +230,9 @@ Cli {
                                                                 ),
                                                                 description: None,
                                                                 required: false,
-                                                                kind: String,
+                                                                kind: String {
+                                                                    default: None,
+                                                                },
                                                             },
                                                             value_count: Many,
                                                         },
@@ -343,7 +352,9 @@ Cli {
                                                     ),
                                                 ),
                                                 required: true,
-                                                kind: String,
+                                                kind: String {
+                                                    default: None,
+                                                },
                                             },
                                         ),
                                         Const(
@@ -362,7 +373,9 @@ Cli {
                                                     ),
                                                 ),
                                                 required: true,
-                                                kind: String,
+                                                kind: String {
+                                                    default: None,
+                                                },
                                             },
                                         ),
                                     ],
@@ -449,7 +462,9 @@ Cli {
                                                     ),
                                                 ),
                                                 required: true,
-                                                kind: String,
+                                                kind: String {
+                                                    default: None,
+                                                },
                                             },
                                         ),
                                         Const(
@@ -468,7 +483,9 @@ Cli {
                                                     ),
                                                 ),
                                                 required: true,
-                                                kind: String,
+                                                kind: String {
+                                                    default: None,
+                                                },
                                             },
                                         ),
                                     ],
@@ -614,7 +631,9 @@ Cli {
                                                 ),
                                             ),
                                             required: true,
-                                            kind: String,
+                                            kind: String {
+                                                default: None,
+                                            },
                                         },
                                     ),
                                     Const(
@@ -633,7 +652,9 @@ Cli {
                                                 ),
                                             ),
                                             required: true,
-                                            kind: String,
+                                            kind: String {
+                                                default: None,
+                                            },
                                         },
                                     ),
                                     Const(
@@ -792,7 +813,9 @@ Cli {
                                                         ),
                                                     ),
                                                     required: true,
-                                                    kind: String,
+                                                    kind: String {
+                                                        default: None,
+                                                    },
                                                 },
                                             ),
                                             Const(
@@ -811,7 +834,9 @@ Cli {
                                                         ),
                                                     ),
                                                     required: true,
-                                                    kind: String,
+                                                    kind: String {
+                                                        default: None,
+                                                    },
                                                 },
                                             ),
                                             Const(

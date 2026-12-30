@@ -91,7 +91,7 @@ mod tests {
                 description: Some(non_empty("Unique request identifier.")),
                 name: non_empty("X-Request-Id"),
                 required: true,
-                kind: ValueKind::String,
+                kind: ValueKind::STRING,
             })
         );
         assert_eq!(
@@ -100,7 +100,7 @@ mod tests {
                 description: Some(non_empty("Encrypted request payload.")),
                 name: non_empty("X-Atlas-Ciphertext"),
                 required: false,
-                kind: ValueKind::String,
+                kind: ValueKind::STRING,
             })
         );
     }

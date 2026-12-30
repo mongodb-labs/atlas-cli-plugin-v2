@@ -1,5 +1,7 @@
 use atlas_cli_v2_models::non_empty_string::{NonEmptyString, NonEmptyStringError};
-use atlas_cli_v2_models::spec::{Composition, EnumError};
+use atlas_cli_v2_models::spec::{Composition, ValueTypeError};
+
+use serde_json::Value;
 
 use super::{BodyFlag, Parameter, PropertyPath, Schema};
 
@@ -45,6 +47,13 @@ pub enum BodyError {
     /// The `enum`s of the property have no string in common.
     #[error("property {property:?} allows none of its enum values")]
     NoAllowedValue { property: PropertyPath },
+    /// A `default` or a bound that the property itself could not have.
+    #[error("property {property:?} cannot have `{keyword}` {value}")]
+    InvalidKeyword {
+        property: PropertyPath,
+        keyword: &'static str,
+        value: Box<Value>,
+    },
 }
 
 /// The flags of a request body with this schema, depth first, with the
@@ -80,12 +89,17 @@ fn property_flags(
         }
         let path = PropertyPath::new(parent.to_vec(), name.clone());
         let value = property.value_type().map_err(|error| match error {
-            EnumError::EmptyValue(source) => BodyError::EnumValue {
+            ValueTypeError::EmptyValue(source) => BodyError::EnumValue {
                 property: path.clone(),
                 source,
             },
-            EnumError::NoAllowedValue => BodyError::NoAllowedValue {
+            ValueTypeError::NoAllowedValue => BodyError::NoAllowedValue {
                 property: path.clone(),
+            },
+            ValueTypeError::InvalidKeyword { keyword, value } => BodyError::InvalidKeyword {
+                property: path.clone(),
+                keyword,
+                value,
             },
         })?;
         match value {
@@ -129,17 +143,17 @@ mod tests {
     }
 
     #[rstest]
-    #[case::string("{ type: string }", ValueKind::String, ValueCount::One)]
-    #[case::integer("{ type: integer }", ValueKind::Integer, ValueCount::One)]
-    #[case::number("{ type: number }", ValueKind::Double, ValueCount::One)]
-    #[case::boolean("{ type: boolean }", ValueKind::Boolean, ValueCount::One)]
+    #[case::string("{ type: string }", ValueKind::STRING, ValueCount::One)]
+    #[case::integer("{ type: integer }", ValueKind::INTEGER, ValueCount::One)]
+    #[case::number("{ type: number }", ValueKind::DOUBLE, ValueCount::One)]
+    #[case::boolean("{ type: boolean }", ValueKind::BOOLEAN, ValueCount::One)]
     #[case::enumeration("{ type: string, enum: [B, A] }", enum_of(&["B", "A"]), ValueCount::One)]
     #[case::array(
         "{ type: array, items: { type: integer } }",
-        ValueKind::Integer,
+        ValueKind::INTEGER,
         ValueCount::Many
     )]
-    #[case::nullable("{ type: [string, 'null'] }", ValueKind::String, ValueCount::One)]
+    #[case::nullable("{ type: [string, 'null'] }", ValueKind::STRING, ValueCount::One)]
     #[case::nullable_enum(
         "{ type: [string, 'null'], enum: [A, null] }",
         enum_of(&["A"]),
@@ -147,12 +161,12 @@ mod tests {
     )]
     #[case::nullable_reference(
         "{ anyOf: [{ type: boolean }, { type: 'null' }] }",
-        ValueKind::Boolean,
+        ValueKind::BOOLEAN,
         ValueCount::One
     )]
     #[case::nullable_one_of(
         "{ oneOf: [{ type: boolean }, { type: 'null' }] }",
-        ValueKind::Boolean,
+        ValueKind::BOOLEAN,
         ValueCount::One
     )]
     #[case::array_of_enums(
@@ -160,7 +174,7 @@ mod tests {
         enum_of(&["A"]),
         ValueCount::Many
     )]
-    #[case::non_string_enum("{ type: integer, enum: [1, 2] }", ValueKind::Integer, ValueCount::One)]
+    #[case::non_string_enum("{ type: integer, enum: [1, 2] }", ValueKind::INTEGER, ValueCount::One)]
     #[case::enum_without_type("{ enum: [A, B] }", enum_of(&["A", "B"]), ValueCount::One)]
     #[case::nullable_enum_without_type("{ enum: [A, null] }", enum_of(&["A"]), ValueCount::One)]
     #[case::enums_in_all_of(
@@ -168,7 +182,7 @@ mod tests {
         enum_of(&["B"]),
         ValueCount::One
     )]
-    #[case::wrapped_in_all_of("{ allOf: [{ type: string }] }", ValueKind::String, ValueCount::One)]
+    #[case::wrapped_in_all_of("{ allOf: [{ type: string }] }", ValueKind::STRING, ValueCount::One)]
     fn gives_a_simple_property_a_flag(
         #[case] property: &str,
         #[case] kind: ValueKind,
@@ -210,7 +224,7 @@ mod tests {
                  c: { type: array, items: { type: object } } } }",
         );
 
-        assert_eq!(flags, [one("p.a.b", ValueKind::String)]);
+        assert_eq!(flags, [one("p.a.b", ValueKind::STRING)]);
     }
 
     #[test]
@@ -225,8 +239,8 @@ mod tests {
         assert_eq!(
             flags,
             [
-                required(one("a", ValueKind::String)),
-                one("b", ValueKind::String),
+                required(one("a", ValueKind::STRING)),
+                one("b", ValueKind::STRING),
             ]
         );
     }
@@ -241,7 +255,7 @@ mod tests {
                     {union}: [{{ properties: {{ other: {{ type: string }} }} }}] }} ] }}"
         ));
 
-        assert_eq!(flags, [one("shared", ValueKind::String)]);
+        assert_eq!(flags, [one("shared", ValueKind::STRING)]);
     }
 
     #[rstest]
@@ -313,7 +327,7 @@ mod tests {
         assert_eq!(
             result,
             Err(BodyError::NoAllowedValue {
-                property: one("p", ValueKind::String).path(),
+                property: one("p", ValueKind::STRING).path(),
             })
         );
     }
@@ -327,7 +341,7 @@ mod tests {
         assert_eq!(
             result,
             Err(BodyError::EnumValue {
-                property: one("p", ValueKind::String).path(),
+                property: one("p", ValueKind::STRING).path(),
                 source: NonEmptyStringError::NotEmptyViolated,
             })
         );

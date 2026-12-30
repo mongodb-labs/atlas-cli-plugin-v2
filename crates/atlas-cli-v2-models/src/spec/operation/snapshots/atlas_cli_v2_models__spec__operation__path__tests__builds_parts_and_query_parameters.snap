@@ -21,7 +21,11 @@ expression: "parameterized_path(\"path_groups_clusters\").unwrap()"
         "name": "groupId",
         "description": "Unique 24-hexadecimal digit string that identifies your project.",
         "required": true,
-        "kind": "String"
+        "kind": {
+          "String": {
+            "default": null
+          }
+        }
       }
     },
     {
@@ -32,7 +36,11 @@ expression: "parameterized_path(\"path_groups_clusters\").unwrap()"
         "name": "clusterName",
         "description": "Human-readable label that identifies the cluster.",
         "required": true,
-        "kind": "String"
+        "kind": {
+          "String": {
+            "default": null
+          }
+        }
       }
     }
   ],
@@ -42,7 +50,11 @@ expression: "parameterized_path(\"path_groups_clusters\").unwrap()"
         "name": "envelope",
         "description": "Flag that indicates whether Application wraps the response in an `envelope` JSON object.",
         "required": false,
-        "kind": "Boolean"
+        "kind": {
+          "Boolean": {
+            "default": null
+          }
+        }
       },
       "value_count": "One"
     },
@@ -51,7 +63,11 @@ expression: "parameterized_path(\"path_groups_clusters\").unwrap()"
         "name": "cloudProvider",
         "description": "One of \"aws\", \"azure\" or \"gcp\".",
         "required": true,
-        "kind": "String"
+        "kind": {
+          "String": {
+            "default": null
+          }
+        }
       },
       "value_count": "One"
     }

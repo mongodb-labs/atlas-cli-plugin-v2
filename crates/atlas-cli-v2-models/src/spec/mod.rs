@@ -7,7 +7,7 @@ use openapiv3_resolve::openapiv3::OpenAPI;
 use openapiv3_resolve::{ResolveError, ResolveWithOpenAPI, ResolvedOpenAPI};
 use operation::{OperationTryNewError, SourceOperation};
 
-pub use composition::{Composition, EnumError};
+pub use composition::{Composition, ValueTypeError};
 pub use enum_values::{EnumValues, EnumValuesError};
 pub use operation::{
     HeaderName, HeaderNameError, Headers, Operation, OperationVersion, Parameter,

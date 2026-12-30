@@ -27,8 +27,13 @@ impl<'a> Composition<'a> {
 
     /// What a flag or parameter for this value takes, `None` if it is neither
     /// a scalar nor an array of scalars.
-    pub fn value_type(&self) -> Result<Option<(ValueKind, ValueCount)>, EnumError> {
+    pub fn value_type(&self) -> Result<Option<(ValueKind, ValueCount)>, ValueTypeError> {
         let (kind, value_count) = if self.declared_type() == DeclaredType::One(JsonType::Array) {
+            // The kind is that of one item, so it has no place for the default of
+            // the whole list.
+            if let Some(default) = self.default_value() {
+                return Err(ValueTypeError::invalid("default", default));
+            }
             (self.items().scalar_kind()?, ValueCount::Many)
         } else {
             (self.scalar_kind()?, ValueCount::One)
@@ -65,12 +70,22 @@ impl<'a> Composition<'a> {
         }
     }
 
-    fn scalar_kind(&self) -> Result<Option<ValueKind>, EnumError> {
+    fn scalar_kind(&self) -> Result<Option<ValueKind>, ValueTypeError> {
         Ok(match self.declared_type() {
             DeclaredType::One(JsonType::String) => Some(self.string_kind()?),
-            DeclaredType::One(JsonType::Integer) => Some(ValueKind::Integer),
-            DeclaredType::One(JsonType::Number) => Some(ValueKind::Double),
-            DeclaredType::One(JsonType::Boolean) => Some(ValueKind::Boolean),
+            DeclaredType::One(JsonType::Integer) => Some(ValueKind::Integer {
+                default: self.typed_default(Value::as_i64)?,
+                minimum: self.typed("minimum", Value::as_i64)?,
+                maximum: self.typed("maximum", Value::as_i64)?,
+            }),
+            DeclaredType::One(JsonType::Number) => Some(ValueKind::Double {
+                default: self.typed_default(|value| value.as_number().cloned())?,
+                minimum: self.typed("minimum", |value| value.as_number().cloned())?,
+                maximum: self.typed("maximum", |value| value.as_number().cloned())?,
+            }),
+            DeclaredType::One(JsonType::Boolean) => Some(ValueKind::Boolean {
+                default: self.typed_default(Value::as_bool)?,
+            }),
             DeclaredType::Undeclared if self.lists_only_strings() => Some(self.string_kind()?),
             DeclaredType::One(_) | DeclaredType::Undeclared | DeclaredType::Several => None,
         })
@@ -83,9 +98,10 @@ impl<'a> Composition<'a> {
         !values.is_empty() && values.iter().all(|value| value.is_string())
     }
 
-    fn string_kind(&self) -> Result<ValueKind, EnumError> {
+    fn string_kind(&self) -> Result<ValueKind, ValueTypeError> {
         if self.enum_lists().is_empty() {
-            return Ok(ValueKind::String);
+            let default = self.typed_default(|value| value.as_str().map(str::to_owned))?;
+            return Ok(ValueKind::String { default });
         }
         let values = self
             .enum_values()
@@ -93,11 +109,43 @@ impl<'a> Composition<'a> {
             .filter_map(Value::as_str)
             .map(|value| NonEmptyString::try_new(value.to_owned()))
             .collect::<Result<_, _>>()
-            .map_err(EnumError::EmptyValue)?;
-        match EnumValues::try_new(values) {
-            Ok(values) => Ok(ValueKind::Enum(values)),
-            Err(EnumValuesError::PredicateViolated) => Err(EnumError::NoAllowedValue),
-        }
+            .map_err(ValueTypeError::EmptyValue)?;
+        let values = match EnumValues::try_new(values) {
+            Ok(values) => values,
+            Err(EnumValuesError::PredicateViolated) => return Err(ValueTypeError::NoAllowedValue),
+        };
+        let default = self.typed_default(|value| {
+            let allowed: &[NonEmptyString] = values.as_ref();
+            let value = value.as_str()?;
+            allowed.iter().find(|one| one.as_ref() == value).cloned()
+        })?;
+        Ok(ValueKind::Enum { values, default })
+    }
+
+    /// The outermost `default`, `None` if it is `null`.
+    fn default_value(&self) -> Option<&'a Value> {
+        self.keyword("default").find(|default| !default.is_null())
+    }
+
+    fn typed_default<T>(
+        &self,
+        parse: impl FnOnce(&Value) -> Option<T>,
+    ) -> Result<Option<T>, ValueTypeError> {
+        self.default_value()
+            .map(|value| parse(value).ok_or_else(|| ValueTypeError::invalid("default", value)))
+            .transpose()
+    }
+
+    /// The outermost value of `keyword`.
+    fn typed<T>(
+        &self,
+        keyword: &'static str,
+        parse: impl FnOnce(&Value) -> Option<T>,
+    ) -> Result<Option<T>, ValueTypeError> {
+        self.keyword(keyword)
+            .next()
+            .map(|value| parse(value).ok_or_else(|| ValueTypeError::invalid(keyword, value)))
+            .transpose()
     }
 
     /// The values that every list allows, without `null`.
@@ -343,13 +391,29 @@ fn is_null(schema: &Value) -> bool {
     only_null_type || only_null_values
 }
 
-/// Why the `enum`s of a string cannot become the values of a flag or parameter.
+/// Why a schema cannot say what a flag or parameter takes.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
-pub enum EnumError {
+pub enum ValueTypeError {
     #[error("an enum value is empty")]
     EmptyValue(#[source] NonEmptyStringError),
     #[error("none of the enum values is allowed")]
     NoAllowedValue,
+    /// A `default` or a bound that the value itself could not have.
+    #[error("`{keyword}` cannot be {value}")]
+    InvalidKeyword {
+        keyword: &'static str,
+        /// Boxed to keep the errors that carry this one small.
+        value: Box<Value>,
+    },
+}
+
+impl ValueTypeError {
+    fn invalid(keyword: &'static str, value: &Value) -> Self {
+        Self::InvalidKeyword {
+            keyword,
+            value: Box::new(value.clone()),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -359,7 +423,7 @@ mod tests {
 
     use super::*;
 
-    fn value_type(schema: Value) -> Result<Option<(ValueKind, ValueCount)>, EnumError> {
+    fn value_type(schema: Value) -> Result<Option<(ValueKind, ValueCount)>, ValueTypeError> {
         Composition::new(&Schema::try_from(schema).unwrap()).value_type()
     }
 
@@ -368,7 +432,10 @@ mod tests {
             .iter()
             .map(|value| NonEmptyString::try_new(*value).unwrap())
             .collect();
-        ValueKind::Enum(EnumValues::try_new(values).unwrap())
+        ValueKind::Enum {
+            values: EnumValues::try_new(values).unwrap(),
+            default: None,
+        }
     }
 
     #[rstest]
@@ -384,6 +451,51 @@ mod tests {
         );
     }
 
+    #[rstest]
+    #[case::string(json!({"type": "string", "default": "a"}),
+        ValueKind::String { default: Some("a".to_owned()) })]
+    #[case::enumeration(json!({"enum": ["A"], "default": "A"}),
+        ValueKind::Enum {
+            values: EnumValues::try_new(vec![NonEmptyString::try_new("A").unwrap()]).unwrap(),
+            default: NonEmptyString::try_new("A").ok(),
+        })]
+    #[case::integer(json!({"type": "integer", "default": 3, "minimum": 1, "maximum": 7}),
+        ValueKind::Integer { default: Some(3), minimum: Some(1), maximum: Some(7) })]
+    #[case::number(json!({"type": "number", "default": 1.5, "minimum": 0}),
+        ValueKind::Double {
+            default: serde_json::Number::from_f64(1.5), minimum: Some(0.into()), maximum: None,
+        })]
+    #[case::boolean(json!({"type": "boolean", "default": false}),
+        ValueKind::Boolean { default: Some(false) })]
+    #[case::null_default(json!({"type": "string", "default": null}), ValueKind::STRING)]
+    #[case::bound_of_a_string(json!({"type": "string", "minimum": 1}), ValueKind::STRING)]
+    fn carries_over_what_the_schema_says_about_the_type(
+        #[case] schema: Value,
+        #[case] expected: ValueKind,
+    ) {
+        assert_eq!(value_type(schema), Ok(Some((expected, ValueCount::One))));
+    }
+
+    #[rstest]
+    #[case::wrong_type(json!({"type": "integer", "default": "3"}), "default", json!("3"))]
+    #[case::not_listed(json!({"enum": ["A"], "default": "B"}), "default", json!("B"))]
+    #[case::fraction(json!({"type": "integer", "minimum": 1.5}), "minimum", json!(1.5))]
+    #[case::list(json!({"type": "array", "items": {"type": "string"}, "default": []}),
+        "default", json!([]))]
+    fn rejects_what_the_value_could_not_have(
+        #[case] schema: Value,
+        #[case] keyword: &'static str,
+        #[case] value: Value,
+    ) {
+        assert_eq!(
+            value_type(schema),
+            Err(ValueTypeError::InvalidKeyword {
+                keyword,
+                value: Box::new(value)
+            })
+        );
+    }
+
     #[test]
     fn allows_no_value_that_two_branches_of_one_of_list() {
         let schema = json!({"oneOf": [{"enum": ["A", "B"]}, {"enum": ["B"]}]});
@@ -395,9 +507,9 @@ mod tests {
     }
 
     #[rstest]
-    #[case::number_then_integer(["number", "integer"], Some(ValueKind::Integer))]
-    #[case::integer_then_number(["integer", "number"], Some(ValueKind::Integer))]
-    #[case::number_twice(["number", "number"], Some(ValueKind::Double))]
+    #[case::number_then_integer(["number", "integer"], Some(ValueKind::INTEGER))]
+    #[case::integer_then_number(["integer", "number"], Some(ValueKind::INTEGER))]
+    #[case::number_twice(["number", "number"], Some(ValueKind::DOUBLE))]
     #[case::disjoint(["string", "integer"], None)]
     fn intersects_the_types_of_all_of(
         #[case] types: [&str; 2],
