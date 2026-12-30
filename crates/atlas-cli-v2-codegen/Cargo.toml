@@ -8,8 +8,16 @@ repository.workspace = true
 
 [dependencies]
 atlas-cli-v2-models = { path = "../atlas-cli-v2-models" }
+heck.workspace = true
+nutype.workspace = true
+schemars.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 
-# The crates in this workspace are still empty, so cargo-udeps cannot see the
-# dependencies they will use. Remove each entry as the crate starts using it.
-[package.metadata.cargo-udeps.ignore]
-normal = ["atlas-cli-v2-models"]
+[dev-dependencies]
+insta = "1.43"
+openapiv3-resolve.workspace = true
+rstest = "0.29.1"
+serde = "1.0.229"
+serde-saphyr = "3.1.0"
+
