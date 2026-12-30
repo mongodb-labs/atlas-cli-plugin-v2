@@ -120,14 +120,14 @@ fn duplicate_flag(operation: &spec::Operation, body: Option<&Body>) -> Option<St
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum OperationFromSpecError {
     /// The flags of a request body cannot be derived from its schema.
-    #[error("invalid request body of API version {version:?}")]
+    #[error("invalid request body of API version {version}")]
     RequestBody {
         version: Version,
         #[source]
         source: BodyError,
     },
     /// The command line could not tell the two flags apart.
-    #[error("API version {version:?} has two flags called `{name}`")]
+    #[error("API version {version} has two flags called `{name}`")]
     DuplicateFlag { version: Version, name: String },
     /// A request has to name an API version, so the command could not send one.
     #[error(transparent)]
@@ -148,14 +148,14 @@ pub enum OperationError {
         source: OperationVersionsError,
     },
     /// The command line could not tell the two flags apart.
-    #[error("operation `{id}`, API version {version:?}, has two flags called `{name}`")]
+    #[error("operation `{id}`, API version {version}, has two flags called `{name}`")]
     DuplicateFlag {
         id: OperationId,
         version: Version,
         name: String,
     },
     /// The flags of a request body cannot be derived from its schema.
-    #[error("invalid request body of operation `{id}`, API version {version:?}")]
+    #[error("invalid request body of operation `{id}`, API version {version}")]
     RequestBody {
         id: OperationId,
         version: Version,
@@ -214,6 +214,17 @@ mod tests {
             result,
             Err(OperationError::DuplicateFlag { name, .. }) if name == flag
         ));
+    }
+
+    #[test]
+    fn names_the_api_version_as_a_date_in_an_error() {
+        let error = OperationError::DuplicateFlag {
+            id: "createGroupCluster".parse().unwrap(),
+            version: "2024-10-23".parse().unwrap(),
+            name: "groupId".to_owned(),
+        };
+
+        assert!(error.to_string().contains("API version 2024-10-23,"));
     }
 
     #[test]
