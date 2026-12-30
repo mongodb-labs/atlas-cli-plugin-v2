@@ -54,7 +54,8 @@ pub enum BodyError {
 /// property, at any depth. A nullable value is treated like a non-null one.
 /// The members of an `allOf` are merged. Unions and recursive references get
 /// no flag, but a `oneOf` that is a member of an `allOf` keeps the properties
-/// next to it: they are the shared ones of a base schema.
+/// next to it: they are the shared ones of a base schema. Secrets get no flag
+/// either.
 fn flags(schema: &Schema) -> Result<Vec<BodyFlag>, BodyError> {
     property_flags(&Composition::new(schema), &[], true)
 }
@@ -73,6 +74,10 @@ fn property_flags(
                 parent: parent.to_vec(),
                 source,
             })?;
+        // A secret on the command line ends up in the shell history.
+        if property.is_secret() {
+            continue;
+        }
         let path = PropertyPath::new(parent.to_vec(), name.clone());
         let value = property.value_type().map_err(|error| match error {
             EnumError::EmptyValue(source) => BodyError::EnumValue {
@@ -189,6 +194,10 @@ mod tests {
     #[case::several_types("{ type: [integer, string] }")]
     #[case::recursive_reference("{ $ref: '#/$defs/Node' }")]
     #[case::free_form_object("{ type: object, additionalProperties: { type: string } }")]
+    #[case::secret("{ type: string, format: password }")]
+    #[case::secret_array("{ type: array, items: { type: string, format: password } }")]
+    #[case::wrapped_secret("{ allOf: [{ type: string, format: password }] }")]
+    #[case::nullable_secret("{ anyOf: [{ type: string, format: password }, { type: 'null' }] }")]
     fn gives_no_flag_to(#[case] property: &str) {
         assert_eq!(flags_of_property(property), []);
     }

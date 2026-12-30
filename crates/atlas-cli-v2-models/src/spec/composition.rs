@@ -150,6 +150,15 @@ impl<'a> Composition<'a> {
         NonEmptyString::try_new(description.to_owned()).ok()
     }
 
+    /// Whether the value, or each item of the array, has the `password` format.
+    pub fn is_secret(&self) -> bool {
+        self.has_password_format() || self.items().has_password_format()
+    }
+
+    fn has_password_format(&self) -> bool {
+        self.keyword("format").any(|format| format == "password")
+    }
+
     fn items(&self) -> Self {
         let mut items = Self::default();
         for schema in self.keyword("items").filter_map(Value::as_object) {
