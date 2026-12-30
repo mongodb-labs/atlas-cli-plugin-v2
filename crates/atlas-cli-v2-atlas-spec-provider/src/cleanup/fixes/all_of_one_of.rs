@@ -32,7 +32,9 @@ impl Fix for AllOfOneOf {
     }
 
     fn apply(&self, spec: &mut Value) {
-        for pointer in pointers(spec, "$..[?@.allOf && @.oneOf]") {
+        for pointer in pointers(spec, |schema| {
+            schema.contains_key("allOf") && schema.contains_key("oneOf")
+        }) {
             if let Some(Value::Object(schema)) = spec.pointer_mut(&pointer)
                 && has_one_of_next_to_all_of(schema)
             {

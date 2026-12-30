@@ -1,0 +1,141 @@
+openapi: 3.0.1
+info:
+  title: Test
+  version: "2.0"
+  x-xgen-sha: e50dfbb28f9a661ee0ae04580a535da6575ab817
+paths:
+  /api/atlas/v2/groups/{groupId}/clusters:
+    post:
+      operationId: createGroupCluster
+      description: Runs createGroupCluster.
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: The groupId.
+          schema: { type: string }
+      requestBody:
+        content:
+          application/vnd.atlas.2024-10-23+json:
+            schema:
+              $ref: "#/components/schemas/Cluster"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/vnd.atlas.2024-10-23+json:
+              schema:
+                $ref: "#/components/schemas/Cluster"
+  /api/atlas/v2/groups/{groupId}/clusters/{clusterName}:
+    get:
+      operationId: getGroupCluster
+      description: Runs getGroupCluster.
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: The groupId.
+          schema: { type: string }
+        - name: clusterName
+          in: path
+          required: true
+          description: The clusterName.
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.atlas.2024-10-23+json:
+              schema:
+                $ref: "#/components/schemas/Cluster"
+    delete:
+      operationId: deleteGroupCluster
+      description: Runs deleteGroupCluster.
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: The groupId.
+          schema: { type: string }
+        - name: clusterName
+          in: path
+          required: true
+          description: The clusterName.
+          schema: { type: string }
+      responses:
+        "204":
+          description: OK
+          content:
+            application/vnd.atlas.2024-10-23+json: {}
+  /api/atlas/v2/groups/{groupId}/clusters/{clusterName}/status:
+    get:
+      operationId: getGroupClusterStatus
+      description: Runs getGroupClusterStatus.
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: The groupId.
+          schema: { type: string }
+        - name: clusterName
+          in: path
+          required: true
+          description: The clusterName.
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.atlas.2024-10-23+json:
+              schema:
+                $ref: "#/components/schemas/Cluster"
+  /api/atlas/v2/groups/{groupId}/clusters/{clusterName}/processArgs:
+    get:
+      operationId: getGroupClusterProcessArgs
+      description: Runs getGroupClusterProcessArgs.
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          description: The groupId.
+          schema: { type: string }
+        - name: clusterName
+          in: path
+          required: true
+          description: The clusterName.
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.atlas.2024-10-23+json:
+              schema:
+                $ref: "#/components/schemas/Cluster"
+  /api/atlas/v2/status:
+    get:
+      operationId: getSystemStatus
+      description: Has no versioned content.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object }
+components:
+  schemas:
+    Cluster:
+      type: object
+      required: [name]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string, description: The name of the cluster. }
+        clusterType: { type: string, enum: [REPLICASET, SHARDED] }
+        tags: { type: array, items: { type: string } }
+        backup:
+          type: object
+          nullable: true
+          properties:
+            enabled: { type: boolean }
+        labels:
+          type: array
+          items: { type: object, properties: { key: { type: string } } }
