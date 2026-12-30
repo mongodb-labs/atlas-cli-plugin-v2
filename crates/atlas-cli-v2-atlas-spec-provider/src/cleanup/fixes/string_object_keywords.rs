@@ -33,7 +33,7 @@ impl Fix for StringObjectKeywords {
     }
 
     fn apply(&self, spec: &mut Value) {
-        for pointer in pointers(spec, "$..[?@.additionalProperties.type == 'string']") {
+        for pointer in pointers(spec, has_string_values) {
             if let Some(Value::Object(map)) = spec.pointer_mut(&pointer) {
                 remove_copied_limits(map);
             }
@@ -69,6 +69,14 @@ fn is_copy_of(value_schema: &Map<String, Value>, map_limits: &[Option<Value>; 2]
             .is_none_or(|copy| Some(copy) == limit.as_ref())
     });
     is_string && has_limit && is_copy && any == AnySchema::default()
+}
+
+/// Whether the schema is a map with string values.
+fn has_string_values(schema: &Map<String, Value>) -> bool {
+    schema
+        .get("additionalProperties")
+        .and_then(|values| values.get("type"))
+        .is_some_and(|kind| kind == "string")
 }
 
 #[cfg(test)]

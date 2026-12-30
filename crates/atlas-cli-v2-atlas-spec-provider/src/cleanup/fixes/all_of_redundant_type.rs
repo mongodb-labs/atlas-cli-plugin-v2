@@ -28,7 +28,7 @@ impl Fix for AllOfRedundantType {
     }
 
     fn apply(&self, spec: &mut Value) {
-        for pointer in pointers(spec, "$..[?@.allOf]") {
+        for pointer in pointers(spec, |schema| schema.contains_key("allOf")) {
             if let Some(Value::Object(schema)) = spec.pointer_mut(&pointer)
                 && has_redundant_type(schema)
             {

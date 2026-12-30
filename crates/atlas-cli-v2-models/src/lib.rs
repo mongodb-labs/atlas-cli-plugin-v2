@@ -32,4 +32,6 @@ pub mod http_verb;
 pub mod non_empty_string;
 pub mod operation_id;
 pub mod spec;
+#[cfg(test)]
+mod test_support;
 pub mod versioned_mediatype;
