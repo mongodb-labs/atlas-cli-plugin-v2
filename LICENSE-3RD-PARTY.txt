@@ -5030,7 +5030,7 @@ limitations under the License.
         - ouroboros_macro 0.18.5 (https://github.com/someguynamedjosh/ouroboros)
         - pin-project-lite 0.2.19 (https://github.com/taiki-e/pin-project-lite)
         - proc-macro2-diagnostics 0.10.1 (https://github.com/SergioBenitez/proc-macro2-diagnostics)
-        - proc-macro2 1.0.107 (https://github.com/dtolnay/proc-macro2)
+        - proc-macro2 1.0.112 (https://github.com/dtolnay/proc-macro2)
         - quote 1.0.47 (https://github.com/dtolnay/quote)
         - r-efi 7.2.0 (https://github.com/r-efi/r-efi)
         - ref-cast-impl 1.0.27 (https://github.com/dtolnay/ref-cast)
