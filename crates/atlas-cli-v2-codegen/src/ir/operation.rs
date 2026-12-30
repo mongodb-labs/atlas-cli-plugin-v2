@@ -5,6 +5,7 @@ use atlas_cli_v2_models::non_empty_string::NonEmptyString;
 use atlas_cli_v2_models::operation_id::OperationId;
 use atlas_cli_v2_models::spec::{self, Spec};
 use atlas_cli_v2_models::versioned_mediatype::Version;
+use heck::ToKebabCase;
 
 use crate::from_hierarchy::TryFromHierarchy;
 
@@ -94,7 +95,8 @@ impl TryFromHierarchy for Operation {
 }
 
 /// The first name that two flags of the command would share. Parameters and body
-/// properties are all flags of the same command.
+/// properties are all flags of the same command, and names are compared as they
+/// are typed: `fooBar` and `foo.bar` are both `--foo-bar`.
 fn duplicate_flag(operation: &spec::Operation, body: Option<&Body>) -> Option<String> {
     let path = operation.path.parts.iter().filter_map(|part| match part {
         Part::Parameter(parameter) => Some(parameter),
@@ -104,11 +106,12 @@ fn duplicate_flag(operation: &spec::Operation, body: Option<&Body>) -> Option<St
     let parameters = path
         .chain(query.map(|query| &query.parameter))
         .chain(operation.headers.parameters.values())
-        .map(|parameter| parameter.name.as_ref().to_owned());
-    let properties = body
-        .into_iter()
-        .flat_map(|body| &body.flags)
-        .map(|flag| flag.path().to_string());
+        .map(|parameter| parameter.name.as_ref().to_kebab_case());
+    let properties = body.into_iter().flat_map(|body| &body.flags).map(|flag| {
+        let path = flag.path();
+        let names: Vec<&str> = path.names().iter().map(AsRef::as_ref).collect();
+        names.join(".").to_kebab_case()
+    });
 
     let mut names = BTreeSet::new();
     parameters
@@ -127,7 +130,7 @@ pub enum OperationFromSpecError {
         source: BodyError,
     },
     /// The command line could not tell the two flags apart.
-    #[error("API version {version} has two flags called `{name}`")]
+    #[error("API version {version} has two flags called `--{name}`")]
     DuplicateFlag { version: Version, name: String },
     /// A request has to name an API version, so the command could not send one.
     #[error(transparent)]
@@ -147,8 +150,9 @@ pub enum OperationError {
         #[source]
         source: OperationVersionsError,
     },
-    /// The command line could not tell the two flags apart.
-    #[error("operation `{id}`, API version {version}, has two flags called `{name}`")]
+    /// The command line could not tell the two flags apart. One of them may be a
+    /// flag of the CLI itself.
+    #[error("operation `{id}`, API version {version}, has two flags called `--{name}`")]
     DuplicateFlag {
         id: OperationId,
         version: Version,
@@ -196,10 +200,14 @@ mod tests {
     }
 
     #[rstest]
-    #[case::path_and_body("{ properties: { groupId: { type: string } } }", "groupId")]
+    #[case::path_and_body("{ properties: { groupId: { type: string } } }", "group-id")]
     #[case::two_body_flags(
         "{ properties: { a.b: { type: string }, a: { properties: { b: { type: string } } } } }",
-        "a.b"
+        "a-b"
+    )]
+    #[case::same_spelling(
+        "{ properties: { fooBar: { type: string }, foo: { properties: { bar: { type: string } } } } }",
+        "foo-bar"
     )]
     fn rejects_two_flags_with_the_same_name(#[case] body: &str, #[case] flag: &str) {
         let mut spec = spec();
