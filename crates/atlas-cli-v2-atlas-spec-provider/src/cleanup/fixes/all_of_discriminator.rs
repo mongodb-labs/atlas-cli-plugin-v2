@@ -30,7 +30,9 @@ impl Fix for AllOfDiscriminator {
     }
 
     fn apply(&self, spec: &mut Value) {
-        for pointer in pointers(spec, "$..[?@.allOf && @.discriminator]") {
+        for pointer in pointers(spec, |schema| {
+            schema.contains_key("allOf") && schema.contains_key("discriminator")
+        }) {
             if let Some(Value::Object(schema)) = spec.pointer_mut(&pointer) {
                 move_discriminator_into_one_of(schema);
             }

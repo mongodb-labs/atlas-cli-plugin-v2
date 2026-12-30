@@ -104,7 +104,7 @@ fn strings_with_schema_name<'a>(value: &'a Value, names: &mut Vec<&'a str>) {
         Value::Array(items) => items
             .iter()
             .for_each(|value| strings_with_schema_name(value, names)),
-        _ => {}
+        Value::Null | Value::Bool(_) | Value::Number(_) => {}
     }
 }
 

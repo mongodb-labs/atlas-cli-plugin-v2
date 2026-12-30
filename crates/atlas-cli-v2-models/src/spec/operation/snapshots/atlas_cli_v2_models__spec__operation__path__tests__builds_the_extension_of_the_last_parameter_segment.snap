@@ -18,9 +18,14 @@ expression: "parameterized_path(\"path_extension_parameter\").unwrap()"
     },
     {
       "Parameter": {
-        "description": "Unique 24-hexadecimal digit string that identifies your project.",
         "name": "groupId",
-        "required": true
+        "description": "Unique 24-hexadecimal digit string that identifies your project.",
+        "required": true,
+        "kind": {
+          "String": {
+            "default": null
+          }
+        }
       }
     },
     {
@@ -28,9 +33,14 @@ expression: "parameterized_path(\"path_extension_parameter\").unwrap()"
     },
     {
       "Parameter": {
-        "description": "Human-readable label that identifies the host.",
         "name": "hostName",
-        "required": true
+        "description": "Human-readable label that identifies the host.",
+        "required": true,
+        "kind": {
+          "String": {
+            "default": null
+          }
+        }
       }
     },
     {
@@ -38,9 +48,14 @@ expression: "parameterized_path(\"path_extension_parameter\").unwrap()"
     },
     {
       "Parameter": {
-        "description": "Human-readable label that identifies the log.",
         "name": "logName",
-        "required": true
+        "description": "Human-readable label that identifies the log.",
+        "required": true,
+        "kind": {
+          "String": {
+            "default": null
+          }
+        }
       }
     }
   ],
