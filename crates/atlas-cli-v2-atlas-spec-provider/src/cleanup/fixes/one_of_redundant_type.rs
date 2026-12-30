@@ -26,7 +26,7 @@ impl Fix for OneOfRedundantType {
     }
 
     fn apply(&self, spec: &mut Value) {
-        for pointer in pointers(spec, "$..[?@.oneOf]") {
+        for pointer in pointers(spec, |schema| schema.contains_key("oneOf")) {
             if let Some(Value::Object(schema)) = spec.pointer_mut(&pointer)
                 && has_redundant_type(schema)
             {

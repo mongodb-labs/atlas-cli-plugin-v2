@@ -7,9 +7,37 @@ const GOLDEN: &str = include_str!("fixtures/hierarchy.yaml");
 fn entity<'a>(h: &'a Hierarchy, group: &str, entity: &str) -> &'a Entity {
     h.groups()
         .find(|(k, _)| *k == group)
-        .and_then(|(_, g)| g.entities().find(|(k, _)| *k == entity))
+        .and_then(|(_, g)| g.entities().find(|(k, _)| k.as_ref() == entity))
         .map(|(_, e)| e)
         .unwrap()
+}
+
+#[test]
+fn main_entity_is_optional_per_group() {
+    let h: Hierarchy = serde_saphyr::from_str(GOLDEN).unwrap();
+
+    let main_entities: Vec<_> = h
+        .groups()
+        .map(|(k, g)| (k.as_str(), g.main_entity().map(AsRef::as_ref)))
+        .collect();
+    assert_eq!(
+        main_entities,
+        [
+            ("Cloud Backups", None),
+            ("Clusters", Some("Cluster")),
+            ("Performance Advisor", None),
+            ("Processes", Some("Process")),
+        ]
+    );
+}
+
+#[test]
+fn golden_hierarchy_round_trips() {
+    let h: Hierarchy = serde_saphyr::from_str(GOLDEN).unwrap();
+
+    let yaml = serde_saphyr::to_string(&h).unwrap();
+
+    assert_eq!(serde_saphyr::from_str::<Hierarchy>(&yaml).unwrap(), h);
 }
 
 #[test]
