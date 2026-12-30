@@ -25,7 +25,7 @@ jobs:
     steps:
       - name: Set Apix Bot token
         id: app-token
-        uses: mongodb/apix-action/token@5b66184ccae0e0eb9b83d020c64ca2383a594f67
+        uses: mongodb/apix-action/token@791057f2ccd909755d6c1b7d661773a14816a4c1
         with:
           app-id: ${{ secrets.APIXBOT_APP_ID }}
           private-key: ${{ secrets.APIXBOT_APP_PEM }}
@@ -93,7 +93,7 @@ jobs:
           OUTPUT: CHANGELOG.md
           GITHUB_REPO: ${{ github.repository }}
       - name: Commit release changes
-        uses: mongodb/apix-action/commit-changes@e3ecb862b00ff722ab595d0a0d4fbcac3eea0739
+        uses: mongodb/apix-action/commit-changes@95d5530c79f9b3a42dc0368356faab21976cf26f
         with:
           token: ${{ steps.app-token.outputs.token }}
           message: >-
