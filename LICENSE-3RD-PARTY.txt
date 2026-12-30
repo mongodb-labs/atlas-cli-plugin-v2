@@ -45,7 +45,7 @@ OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         - nohash-hasher 0.2.0 (https://github.com/paritytech/nohash-hasher)
         - siphasher 1.0.5 (https://github.com/jedisct1/rust-siphash)
         - static_assertions 1.1.0 (https://github.com/nvzqz/static-assertions-rs)
-        - ureq-proto 0.7.2 (https://github.com/algesten/ureq-proto)
+        - ureq-proto 0.7.3 (https://github.com/algesten/ureq-proto)
         - zeroize 1.9.2 (https://github.com/RustCrypto/utils)
 -----------------------------------------------------------------------------
 
@@ -1130,7 +1130,7 @@ Software.
         - codespan-reporting 0.13.1 (https://github.com/brendanzab/codespan)
         - codespan 0.13.1 (https://github.com/brendanzab/codespan)
         - email_address 0.2.10 (https://github.com/johnstonskj/rust-email_address.git)
-        - ureq 3.6.0 (https://github.com/algesten/ureq)
+        - ureq 3.6.1 (https://github.com/algesten/ureq)
 -----------------------------------------------------------------------------
 
                                  Apache License
