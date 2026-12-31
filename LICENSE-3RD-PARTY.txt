@@ -5040,7 +5040,7 @@ limitations under the License.
         - saphyr-parser 0.0.6 (https://github.com/saphyr-rs/saphyr)
         - semver 1.0.28 (https://github.com/dtolnay/semver)
         - serde-saphyr 2.2.0 (https://github.com/bourumir-wyngs/serde-saphyr)
-        - serde-saphyr 3.1.0 (https://github.com/bourumir-wyngs/serde-saphyr)
+        - serde-saphyr 3.2.0 (https://github.com/bourumir-wyngs/serde-saphyr)
         - serde 1.0.230 (https://github.com/serde-rs/serde)
         - serde_core 1.0.230 (https://github.com/serde-rs/serde)
         - serde_derive 1.0.230 (https://github.com/serde-rs/serde)
