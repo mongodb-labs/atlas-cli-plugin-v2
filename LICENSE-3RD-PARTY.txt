@@ -5048,7 +5048,7 @@ limitations under the License.
         - shlex 2.0.1 (https://github.com/comex/rust-shlex)
         - simdutf8 0.1.5 (https://github.com/rusticstuff/simdutf8)
         - syn 2.0.119 (https://github.com/dtolnay/syn)
-        - syn 3.0.10 (https://github.com/dtolnay/syn)
+        - syn 3.0.12 (https://github.com/dtolnay/syn)
         - target-tuple 1.0.2 (https://github.com/dtolnay/target-tuple)
         - thiserror-impl 2.0.24 (https://github.com/dtolnay/thiserror)
         - thiserror 2.0.24 (https://github.com/dtolnay/thiserror)
