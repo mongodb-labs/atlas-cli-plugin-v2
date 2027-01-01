@@ -1,0 +1,31 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "password": "pw12345",
+    "roles": [
+      {
+        "databaseName": "admin",
+        "roleName": "readWrite"
+      },
+      {
+        "databaseName": "reports",
+        "roleName": "read"
+      }
+    ],
+    "scopes": [
+      {
+        "name": "Cluster0",
+        "type": "CLUSTER"
+      }
+    ]
+  },
+  "url_parameters": {
+    "databaseName": "admin",
+    "groupId": "32b6e34b3d91647abb20e7b8",
+    "username": "david"
+  }
+}

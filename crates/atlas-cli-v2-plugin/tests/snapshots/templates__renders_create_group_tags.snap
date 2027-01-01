@@ -1,0 +1,24 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "name": "myProject",
+    "tags": [
+      {
+        "key": "env",
+        "value": "prod"
+      },
+      {
+        "key": "team",
+        "value": "backend"
+      }
+    ],
+    "withDefaultAlertsSettings": true
+  },
+  "url_parameters": {
+    "orgId": "32b6e34b3d91647abb20e7b8"
+  }
+}

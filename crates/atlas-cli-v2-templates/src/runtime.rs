@@ -139,13 +139,28 @@ pub(crate) fn render_source(
         operation_id: operation_id.to_owned(),
         source: error,
     })?;
-    for field in ["url_parameters", "query_parameters", "request"] {
+    for field in ["url_parameters", "query_parameters"] {
         if !value.get(field).is_some_and(Value::is_object) {
             return Err(RenderError::InvalidOutput {
                 operation_id: operation_id.to_owned(),
                 field,
             });
         }
+    }
+    // Some operations POST an array of objects (access-list entries); the
+    // request section may be an object or such an array. An array body must
+    // carry records - arrays of scalars are already flat flags.
+    let request_is_valid = |request: &Value| {
+        request.is_object()
+            || request
+                .as_array()
+                .is_some_and(|items| items.iter().all(Value::is_object))
+    };
+    if !value.get("request").is_some_and(request_is_valid) {
+        return Err(RenderError::InvalidOutput {
+            operation_id: operation_id.to_owned(),
+            field: "request",
+        });
     }
     Ok(value)
 }
@@ -172,6 +187,67 @@ mod tests {
         let error = render_source("scalarOperation", source, &[], &Map::new(), None).unwrap_err();
         assert!(
             matches!(error, RenderError::InvalidOutput { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn array_of_records_request_passes_validation() {
+        // Access-list style operations POST an array of objects.
+        let source = r#"
+{
+  url_parameters = {},
+  query_parameters = {},
+  request = [{ ipAddress = "192.168.1.15" }, { cidrBlock = "192.168.1.0/24" }],
+}
+"#;
+        let output =
+            render_source("arrayOperation", source, &[], &Map::new(), None).expect("render");
+        assert!(output["request"].is_array());
+    }
+
+    #[test]
+    fn scalar_request_is_rejected_by_output_validation() {
+        let source = r#"
+{
+  url_parameters = {},
+  query_parameters = {},
+  request = 1,
+}
+"#;
+        let error = render_source("scalarRequest", source, &[], &Map::new(), None).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                RenderError::InvalidOutput {
+                    field: "request",
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn array_of_scalars_request_is_rejected_by_output_validation() {
+        // An array request body must carry records; arrays of scalars are
+        // already flat flags and never a valid body shape here.
+        let source = r#"
+{
+  url_parameters = {},
+  query_parameters = {},
+  request = ["192.168.1.15", "10.0.0.1"],
+}
+"#;
+        let error = render_source("scalarArray", source, &[], &Map::new(), None).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                RenderError::InvalidOutput {
+                    field: "request",
+                    ..
+                }
+            ),
             "{error:?}"
         );
     }

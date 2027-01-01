@@ -1,0 +1,34 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "policies": [
+      {
+        "policy": [
+          {
+            "frequencyInterval": 1,
+            "frequencyType": "daily",
+            "retentionUnit": "days",
+            "retentionValue": 7
+          },
+          {
+            "frequencyInterval": 6,
+            "frequencyType": "weekly",
+            "retentionUnit": "weeks",
+            "retentionValue": 4
+          }
+        ]
+      }
+    ],
+    "referenceHourOfDay": 0,
+    "referenceMinuteOfHour": 0,
+    "restoreWindowDays": 2
+  },
+  "url_parameters": {
+    "clusterName": "Cluster0",
+    "groupId": "32b6e34b3d91647abb20e7b8"
+  }
+}

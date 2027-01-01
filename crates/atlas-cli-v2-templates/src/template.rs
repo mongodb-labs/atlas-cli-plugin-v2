@@ -252,11 +252,16 @@ fn validate_outputs(record: &RecordData, source_name: &str) -> Result<(), ParseE
                 ParseValidationError::MustBeExported(output),
             ));
         }
-        if field
-            .value
-            .as_ref()
-            .is_none_or(|value| value.as_record().is_none())
-        {
+        // Some operations POST an array of objects (access-list entries), so
+        // the request output may be a record or such an array; the parameter
+        // outputs must be records. Only the shape is checked here: at spine
+        // time an array's items are unevaluated, so the render-time validation
+        // checks they are records.
+        let allows_array = output == "request";
+        let value_kind_ok = field.value.as_ref().is_some_and(|value| {
+            value.as_record().is_some() || (allows_array && value.as_array().is_some())
+        });
+        if !value_kind_ok {
             return Err(ParseError::validation(
                 source_name,
                 ParseValidationError::MustBeRecord(output),
@@ -627,6 +632,38 @@ mod tests {
             Template::parse(&source),
             Err(ParseError::Validation { .. })
         ));
+    }
+
+    #[test]
+    fn accepts_array_request_output() {
+        let source = r#"
+{
+  operation_id | not_exported = "createAccess",
+  api_version | not_exported = "2023-01-01",
+  input | not_exported = {},
+  url_parameters = {},
+  query_parameters = {},
+  request = [{ ipAddress = "192.168.1.15" }],
+}
+"#;
+        assert!(Template::parse(source).is_ok());
+    }
+
+    #[test]
+    fn rejects_array_parameter_outputs() {
+        // Review feedback: the array allowance is for request bodies only;
+        // url and query parameters must be records at parse time too.
+        for field in ["url_parameters", "query_parameters"] {
+            let source = replacing(
+                MINIMAL,
+                &format!("  {field} = {{}},"),
+                &format!("  {field} = [1],"),
+            );
+            assert!(
+                Template::parse(&source).is_err(),
+                "{field} accepted an array"
+            );
+        }
     }
 
     #[test]

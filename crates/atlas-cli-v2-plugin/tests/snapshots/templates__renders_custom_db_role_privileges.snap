@@ -1,0 +1,44 @@
+---
+source: crates/atlas-cli-v2-plugin/tests/templates.rs
+expression: output
+---
+{
+  "query_parameters": {},
+  "request": {
+    "actions": [
+      {
+        "action": "FIND",
+        "resources": [
+          {
+            "collection": "collectionName",
+            "db": "databaseName"
+          }
+        ]
+      },
+      {
+        "action": "INSERT",
+        "resources": [
+          {
+            "db": "databaseName"
+          }
+        ]
+      },
+      {
+        "action": "GET_CMD_LINE_OPTS",
+        "resources": [
+          {}
+        ]
+      }
+    ],
+    "inheritedRoles": [
+      {
+        "db": "databaseName",
+        "role": "read"
+      }
+    ],
+    "roleName": "myRole"
+  },
+  "url_parameters": {
+    "groupId": "32b6e34b3d91647abb20e7b8"
+  }
+}
